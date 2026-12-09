@@ -53,12 +53,14 @@ sql-practice/
 ### 方式一：练习模式（推荐）
 
 ```powershell
-# 1. 建库 + 导入数据，只需执行一次
+# 1. 建库 + 导入数据，只需执行一次（MySQL 没启动时会自动拉起）
 .\tools\init_db.ps1
 
 # 2. 打开练习控制台
 .\tools\进入练习环境.ps1
 ```
+
+也可以直接双击仓库根目录的 `开始练习.bat`。
 
 然后按 `exercises/` 的顺序做题，做完再翻 `answers/` 对答案。
 
@@ -286,3 +288,12 @@ SELECT 'orders', COUNT(*) FROM orders;
 - 两表之间没有建外键约束，靠索引与约定关联；如果需要强约束，可自行给
   `orders.user_id` 添加 `FOREIGN KEY`。
 - 查询基于 MySQL 8.0+ 语法（窗口函数、CTE）；在 MySQL 5.7 上 Q19–Q27 无法运行。
+
+---
+
+## 许可证
+
+MIT，见 [LICENSE](LICENSE)。
+
+数据（`sql/02_seed.sql`）为程序生成的合成数据，不含任何真实用户信息，
+可自由使用、修改与再分发。
