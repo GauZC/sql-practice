@@ -28,11 +28,82 @@
 sql-practice/
 ├── README.md
 ├── sql/
-│   ├── 01_schema.sql      建库建表（含字段注释）
-│   ├── 02_seed.sql        数据导入（60 用户 / 210 订单）
-│   └── 03_queries.sql     27 条分析查询（A–E 五组）
-└── .gitignore
+│   ├── 01_schema.sql        建库建表（含字段注释与索引）
+│   ├── 02_seed.sql          数据导入（60 用户 / 210 订单）
+│   └── 03_queries.sql       27 条成品分析查询（A–E 五组）
+├── exercises/
+│   ├── 第1课_SQL基础.md       20 题
+│   ├── 第2课_聚合与分组.md     15 题
+│   └── 第3课_多表JOIN.md       12 题
+├── answers/
+│   ├── 答案_第1课.md          参考 SQL + 预期结果 + 易错点
+│   ├── 答案_第2课.md
+│   └── 答案_第3课.md
+└── tools/
+    ├── init_db.ps1          一键建库 + 导入数据（幂等，可重复执行）
+    ├── 进入练习环境.ps1       打开练习控制台
+    ├── sqlrepl.py           控制台本体：输入 SQL 当场出结果
+    └── check_answers.py     校验答案里的 SQL 是否都能执行
 ```
+
+---
+
+## 怎么开始
+
+### 方式一：练习模式（推荐）
+
+```powershell
+# 1. 建库 + 导入数据，只需执行一次
+.\tools\init_db.ps1
+
+# 2. 打开练习控制台
+.\tools\进入练习环境.ps1
+```
+
+然后按 `exercises/` 的顺序做题，做完再翻 `answers/` 对答案。
+
+在控制台里直接敲 SQL，回车执行：
+
+```
+sql> SELECT city, COUNT(*) AS n FROM users GROUP BY city;
+```
+
+内置命令：`.tables`　`.schema orders`　`.counts`　`.help`　`.quit`
+
+控制台刻意处理了三个新手最容易卡住的问题：
+
+| 问题 | 控制台的做法 |
+|---|---|
+| 中文输入法打出全角空格、全角括号、弯引号 | 自动转成 ASCII，并提示改了哪几个字符 |
+| 关键字拼错（如 `slect`） | 直接在报错前提示「是不是想写 select」 |
+| 报错看不出哪里错 | 打印实际发送的 SQL 和**前 24 字节 hex**，定位不可见字符 |
+
+### 方式二：命令行直接跑
+
+```bash
+mysql -u root -p < sql/01_schema.sql
+mysql -u root -p -D practice < sql/02_seed.sql
+mysql -u root -p -D practice < sql/03_queries.sql
+```
+
+---
+
+## 练习册与答案
+
+| 课 | 题数 | 考点 |
+|---|---|---|
+| 第 1 课 | 20 | `SELECT` / `WHERE` / `ORDER BY` / `LIMIT` / `DISTINCT` |
+| 第 2 课 | 15 | `COUNT` `SUM` `AVG` / `GROUP BY` / `HAVING` |
+| 第 3 课 | 12 | `JOIN` / `LEFT JOIN` / 子查询 / 别名 |
+
+答案里除了 SQL，还写了**预期结果**和**易错点**。例如：
+
+- `COUNT(DISTINCT user_id)` 得 57，而 `COUNT(user_id)` 得 146——差值来自复购
+- `WHERE COUNT(*) > 30` 会报 `Invalid use of group function`，必须用 `HAVING`
+- 在 `LEFT JOIN` 里把右表条件写进 `WHERE`，左连接会退化成内连接
+
+`answers/` 里所有 SQL 都可以用 `python tools/check_answers.py` 一次性校验能否执行。
+
 
 ---
 
