@@ -3,12 +3,12 @@ chcp 65001 >nul
 cd /d "%~dp0"
 echo.
 echo  ============================================
-echo    SQL Á·Ï°»·¾³
+echo    SQL ç»ƒä¹ ç¯å¢ƒ
 echo  ============================================
 echo.
-powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\½øÈëÁ·Ï°»·¾³.ps1"
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\è¿›å…¥ç»ƒä¹ ç¯å¢ƒ.ps1"
 if errorlevel 1 (
   echo.
-  echo Æô¶¯Ê§°Ü£¬Çë¼ì²éÉÏÃæµÄÌáÊ¾¡£
+  echo å¯åŠ¨å¤±è´¥ï¼Œè¯·æ£€æŸ¥ä¸Šé¢çš„æç¤ºã€‚
   pause
 )
