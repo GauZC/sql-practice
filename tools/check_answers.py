@@ -1,50 +1,27 @@
-# -*- coding: utf-8 -*-
-"""校验 answers/*.md 里的每个 SQL 代码块都能执行，并打印行数"""
-import glob
-import io
-import os
-import re
-import subprocess
-import sys
+"""运行离线回归。--mysql 可另外用已初始化的 MySQL 库核验只读题。"""
+import subprocess,sys,os
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+from engine import TASKS, evaluate, expected, catalog
+from course import LESSONS
 
-sys.stdout.reconfigure(encoding='utf-8')
-
-MYSQL = os.path.join(os.environ['USERPROFILE'], 'mysql', 'bin', 'mysql.exe')
-BASE = os.path.dirname(os.path.abspath(__file__))
-
-
-def run(sql):
-    cmd = [MYSQL, '-h', '127.0.0.1', '-P', '3307', '-u', 'root',
-           '--default-character-set=utf8mb4', '--table', '-D', 'practice']
-    p = subprocess.run(cmd, input=sql.encode('utf-8'),
-                       stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    return p.returncode, p.stdout.decode('utf-8', 'replace'), p.stderr.decode('utf-8', 'replace')
-
-
-total = 0
-fail = 0
-
-for path in sorted(glob.glob(os.path.join(BASE, '..', 'answers', '*.md'))):
-    text = io.open(path, encoding='utf-8').read()
-    blocks = re.findall(r'```sql\n(.*?)```', text, re.S)
-    name = os.path.basename(path)
-    print(f'\n===== {name}  共 {len(blocks)} 个 SQL 块 =====')
-    # 用最近的标题当标签
-    heads = [(m.start(), m.group(0).strip()) for m in re.finditer(r'^## .+$', text, re.M)]
-    for i, sql in enumerate(blocks, 1):
-        total += 1
-        rc, out, err = run(sql)
-        body = [ln for ln in out.splitlines() if ln.strip() and not ln.startswith('+')]
-        nrows = max(0, len(body) - 1)
-        ok = rc == 0 and 'ERROR' not in err
-        if not ok:
-            fail += 1
-            print(f'  [FAIL] 块 {i}')
-            print(f'         {err.strip()[:200]}')
-            print(f'         SQL: {sql.strip()[:120]}')
-        else:
-            first = body[1] if len(body) > 1 else ''
-            print(f'  [ok] 块 {i:2d}  {nrows:3d} 行   {first[:70]}')
-
-print(f'\n合计 {total} 个 SQL 块，失败 {fail} 个')
-sys.exit(1 if fail else 0)
+def main():
+    catalog()
+    tests=0
+    for lesson in LESSONS:
+        for q in lesson['tasks']:
+            result=evaluate(q['id'],q['sql'],True)
+            if not result['ok']:raise ValueError((q['id'],result['message']))
+            tests+=1
+        print(f"{lesson['no']:02} {lesson['title']}  {len(lesson['tasks'])} 题通过")
+    print(f'共 {tests} 题通过，包含离线 SQL、写入与结构检查、选择题。')
+    if '--mysql' in sys.argv:
+        from sqlrepl import find_mysql
+        path=find_mysql()
+        if not path:sys.exit('未找到 MySQL 客户端。')
+        cmd=[path,'-h','127.0.0.1','-P',os.getenv('PRACTICE_PORT','3306'),'-u',os.getenv('PRACTICE_USER','root'),
+             '-p','-D','mysql_study_lab','--batch','--default-character-set=utf8mb4']
+        with open(Path(__file__).resolve().parents[1]/'sql/05_queries_full.sql','rb') as f:
+            subprocess.run(cmd,stdin=f,stdout=subprocess.DEVNULL,check=True)
+        print('原生 MySQL 只读参考查询均可执行。')
+if __name__=='__main__':main()

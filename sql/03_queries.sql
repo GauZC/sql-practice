@@ -1,6 +1,6 @@
 -- ============================================================
 -- 03_queries.sql　27 条分析查询
--- 数据库：practice（MySQL 8.0+ / 9.x）
+-- 数据库：mysql_study_lab（MySQL 8.0+ / 9.x）
 --
 -- 分组：
 --   A 基础查询与筛选       Q01 – Q05
@@ -13,7 +13,7 @@
 -- 指标口径统一见 README.md 的「指标口径」一节。
 -- ============================================================
 
-USE practice;
+USE mysql_study_lab;
 
 -- ============================================================
 -- A. 基础查询与筛选
@@ -34,11 +34,11 @@ WHERE city = '杭州'
 ORDER BY register_date;
 
 -- Q03　11 月通过广告投放进来的用户
--- 口径：日期用 >= '2026-11-01' 而不是按月函数，能走 register_date 索引。
+-- 口径：日期用 >= '2026-11-01' 而不是按月函数，便于在该列建索引后进行范围查找。
 SELECT user_id, user_name, city, register_date
 FROM users
 WHERE channel = '广告投放'
-  AND register_date >= '2026-11-01'
+  AND register_date >= '2026-11-01' AND register_date < '2026-12-01'
 ORDER BY register_date;
 
 -- Q04　金额在 300–800 元之间的订单
@@ -51,7 +51,7 @@ ORDER BY amount DESC;
 -- Q05　金额最高的 10 笔订单
 SELECT order_id, user_id, product, amount, status, create_date
 FROM orders
-ORDER BY amount DESC
+ORDER BY amount DESC, order_id
 LIMIT 10;
 
 -- ============================================================
@@ -199,7 +199,7 @@ ORDER BY first_order_date;
 -- Q19　每个用户的下单序号（组内排名）
 -- 用途：算首单、复购间隔、第 N 单行为都基于这个序号。
 SELECT user_id, order_id, create_date, amount,
-       ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY create_date) AS rn
+       ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY create_date, order_id) AS rn
 FROM orders
 WHERE status = '已完成'
 ORDER BY user_id, rn;
@@ -241,41 +241,25 @@ ORDER BY gmv DESC;
 -- E. 留存与转化漏斗
 -- ============================================================
 
--- Q23　次日留存
--- 口径：留存的分母是「全部注册用户」，分子是「注册后第 1 天有有效订单的用户」。
---       用 DATEDIFF(首单日, 注册日) = 1 判断，而不是看注册次日有没有任意订单。
-WITH first_order AS (
-  SELECT u.user_id,
-         u.register_date,
-         MIN(o.create_date) AS first_order_date
-  FROM users u
-  LEFT JOIN orders o
-         ON o.user_id = u.user_id
-        AND o.status = '已完成'
-  GROUP BY u.user_id, u.register_date
-)
-SELECT COUNT(*)                                                        AS users,
-       SUM(DATEDIFF(first_order_date, register_date) = 1)              AS d1_users,
-       ROUND(SUM(DATEDIFF(first_order_date, register_date) = 1) * 100
-             / COUNT(*), 2)                                            AS d1_retention_pct
-FROM first_order;
+-- Q23　注册次日下单留存
+-- 截止 2026-11-17，仅统计已观察满 1 天的用户。按用户去重。
+SELECT COUNT(DISTINCT u.user_id) AS eligible,
+       COUNT(DISTINCT o.user_id) AS active_users,
+       ROUND(COUNT(DISTINCT o.user_id) * 100.0 / COUNT(DISTINCT u.user_id), 2) AS pct
+FROM users u
+LEFT JOIN orders o ON u.user_id = o.user_id
+ AND o.status = '已完成' AND DATEDIFF(o.create_date, u.register_date) = 1
+WHERE u.register_date <= '2026-11-16';
 
--- Q24　7 日留存
-WITH first_order AS (
-  SELECT u.user_id,
-         u.register_date,
-         MIN(o.create_date) AS first_order_date
-  FROM users u
-  LEFT JOIN orders o
-         ON o.user_id = u.user_id
-        AND o.status = '已完成'
-  GROUP BY u.user_id, u.register_date
-)
-SELECT COUNT(*)                                                        AS users,
-       SUM(DATEDIFF(first_order_date, register_date) <= 7)             AS d7_users,
-       ROUND(SUM(DATEDIFF(first_order_date, register_date) <= 7) * 100
-             / COUNT(*), 2)                                            AS d7_retention_pct
-FROM first_order;
+-- Q24　注册后第 7 天的下单留存
+-- 截止 2026-11-17，仅统计已观察满 7 天的用户。按用户去重。
+SELECT COUNT(DISTINCT u.user_id) AS eligible,
+       COUNT(DISTINCT o.user_id) AS active_users,
+       ROUND(COUNT(DISTINCT o.user_id) * 100.0 / COUNT(DISTINCT u.user_id), 2) AS pct
+FROM users u
+LEFT JOIN orders o ON u.user_id = o.user_id
+ AND o.status = '已完成' AND DATEDIFF(o.create_date, u.register_date) = 7
+WHERE u.register_date <= '2026-11-10';
 
 -- Q25　注册 → 首单 转化率
 -- 注意：分母是全部注册用户，不是下单用户；两个口径数字差很多。
@@ -298,24 +282,15 @@ SELECT SUM(n >= 1)                        AS buyers,
        ROUND(SUM(n >= 2) * 100 / SUM(n >= 1), 2) AS repeat_pct
 FROM per_user;
 
--- Q27　各渠道 7 日留存对比
--- 用途：判断哪个渠道带来的用户质量更高，而不是只看注册量。
-WITH first_order AS (
-  SELECT u.channel,
-         u.user_id,
-         u.register_date,
-         MIN(o.create_date) AS first_order_date
-  FROM users u
-  LEFT JOIN orders o
-         ON o.user_id = u.user_id
-        AND o.status = '已完成'
-  GROUP BY u.channel, u.user_id, u.register_date
-)
-SELECT channel,
-       COUNT(*)                                                AS users,
-       SUM(DATEDIFF(first_order_date, register_date) <= 7)      AS d7_users,
-       ROUND(SUM(DATEDIFF(first_order_date, register_date) <= 7) * 100
-             / COUNT(*), 2)                                    AS d7_pct
-FROM first_order
-GROUP BY channel
-ORDER BY d7_pct DESC;
+-- Q27　各渠道第 7 天的下单留存
+-- 截止 2026-11-17，仅统计已观察满 7 天的用户。按用户去重。
+SELECT u.channel, COUNT(DISTINCT u.user_id) AS eligible,
+       COUNT(DISTINCT o.user_id) AS active_users,
+       ROUND(COUNT(DISTINCT o.user_id) * 100.0 / COUNT(DISTINCT u.user_id), 2) AS pct
+FROM users u
+LEFT JOIN orders o ON u.user_id = o.user_id
+ AND o.status = '已完成' AND DATEDIFF(o.create_date, u.register_date) = 7
+WHERE u.register_date <= '2026-11-10'
+GROUP BY u.channel
+ORDER BY pct DESC;
+

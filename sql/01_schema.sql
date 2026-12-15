@@ -1,22 +1,22 @@
 -- ============================================================
 -- 01_schema.sql　建库建表
--- 数据库：practice（MySQL 8.0+ / 9.x，utf8mb4）
+-- 数据库：mysql_study_lab（MySQL 8.0+ / 9.x，utf8mb4）
 --
 -- 用法：
 --   mysql -u root -p < sql/01_schema.sql
---   mysql -u root -p < sql/02_seed.sql
+--   mysql -u root -p mysql_study_lab < sql/02_seed.sql
 -- ============================================================
 
-CREATE DATABASE IF NOT EXISTS practice
+CREATE DATABASE mysql_study_lab
   DEFAULT CHARACTER SET utf8mb4
   DEFAULT COLLATE utf8mb4_0900_ai_ci;
 
-USE practice;
+USE mysql_study_lab;
 
 -- 先建订单表，再建用户表（本文不设外键，靠索引与约定关联；
 -- 若需要强约束可自行给 orders.user_id 加 FOREIGN KEY）
 
-DROP TABLE IF EXISTS orders;
+
 CREATE TABLE orders (
   order_id    INT            NOT NULL COMMENT '订单 ID',
   user_id     INT            NOT NULL COMMENT '下单用户 ID，关联 users.user_id',
@@ -30,7 +30,7 @@ CREATE TABLE orders (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
   COMMENT='订单表（合成数据，用于 SQL 练习）';
 
-DROP TABLE IF EXISTS users;
+
 CREATE TABLE users (
   user_id       INT         NOT NULL COMMENT '用户 ID',
   user_name     VARCHAR(20) NOT NULL COMMENT '用户名',

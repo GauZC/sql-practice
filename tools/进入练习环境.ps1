@@ -14,4 +14,5 @@ if (-not (Get-Command $python -ErrorAction SilentlyContinue)) {
     exit 1
 }
 
-& $python (Join-Path $repo 'tools\sqlrepl.py') @args
+& $python -B -X utf8 (Join-Path $repo 'tools\sqlrepl.py') --ask-password @args
+exit $LASTEXITCODE

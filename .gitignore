@@ -10,3 +10,5 @@ desktop.ini
 *.log
 *.tmp
 local_*.sql
+__pycache__/
+*.pyc

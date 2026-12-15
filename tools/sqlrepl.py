@@ -11,7 +11,7 @@ sqlrepl.py —— SQL 练习控制台（MySQL）
   · 答案内置：.ans 1-05 看单题答案，.ans 1-01..1-05 看一段
   · 输入 SQL 回车执行；多行时再敲空行提交，或输入 .cancel 放弃
   · 自动修正中文全角字符（全角空格、括号、逗号、冒号、弯引号）
-  · 报错时直白指出问题：分号写成冒号、多条语句挤在一起、关键字拼错、
+  · 输入提示：分号写成冒号、关键字拼错、
     引号没闭合、列名/表名不存在
   · 中文对齐：按东亚宽度计算列宽
 
@@ -60,13 +60,13 @@ ANS_DIR = os.path.join(REPO_DIR, 'answers')
 DEFAULT_MYSQL = os.path.join(os.environ.get('USERPROFILE', ''), 'mysql', 'bin', 'mysql.exe')
 
 KEYWORDS = ['select', 'insert', 'update', 'delete', 'show', 'describe', 'desc', 'explain',
-            'use', 'with', 'create', 'drop', 'alter', 'truncate', 'set']
+            'use', 'with', 'create', 'drop', 'alter', 'truncate', 'set', 'start', 'commit', 'rollback', 'savepoint', 'call']
 
 STMT_START = re.compile(r'^\s*(select|insert|update|delete|show|describe|desc|with|use|create|drop|alter)\b', re.I)
 
 
 def find_mysql():
-    env = os.environ.get('MYSQL_BIN')
+    env = os.environ.get('MYSQL_BIN') or os.path.join(os.environ.get('MYSQL_HOME',''), 'bin', 'mysql.exe')
     if env and os.path.isfile(env):
         return env
     if os.path.isfile(DEFAULT_MYSQL):
@@ -76,7 +76,7 @@ def find_mysql():
         p = which(name)
         if p:
             return p
-    return 'mysql'
+    return None
 
 
 # ------------------------------------------------------------------ 字符清洗
@@ -94,7 +94,14 @@ EXTRA = {
 
 def sanitize(text):
     notes, out, n = [], [], 0
+    quote=None
     for ch in text:
+        if quote:
+            out.append(ch)
+            if ch==quote: quote=None
+            continue
+        if ch in ("'",'"',chr(96)):
+            quote=ch
         if ch in FULL2ASCII:
             out.append(FULL2ASCII[ch]); n += 1
             if len(notes) < 6:
@@ -126,15 +133,7 @@ def precheck(sql):
                 f'语句必须用英文分号结尾，改成 ; 就可以了。')
             break
 
-    # 2) 多条语句挤在一起
-    lines = [ln for ln in sql.splitlines() if ln.strip()]
-    if len(lines) >= 2:
-        starts = sum(1 for ln in lines if STMT_START.match(ln))
-        if starts >= 2:
-            hints.append(
-                f'你一次输入了 {starts} 条语句。控制台会把这几行拼成一条发送，所以会报语法错。'
-                f'请一条一条来：每条写在一行、以英文分号 ; 结尾，回车即执行。')
-
+    # 客户端允许子查询和多语句。
     # 3) 引号 / 括号没闭合
     if body.count("'") % 2 == 1:
         hints.append('单引号数量是奇数，可能少了一个 \'（字符串没闭合）。')
@@ -267,57 +266,26 @@ def lesson_label(title):
 
 
 class Library:
-    """解析 exercises/*.md 与 answers/*.md"""
+    """使用与网页相同的课程目录。"""
 
     def __init__(self):
         self.lessons = []      # [(no, title, path, [(qid, text)])]
         self.answers = {}      # qid -> {'title':..., 'sql':[...], 'notes':[...]}
         self._load_ex()
-        self._load_ans()
+
 
     def _load_ex(self):
-        if not os.path.isdir(EX_DIR):
-            return
-        files = sorted(f for f in os.listdir(EX_DIR) if f.endswith('.md'))
-        for f in files:
-            m = re.search(r'第(\d+)课', f)
-            no = int(m.group(1)) if m else len(self.lessons) + 1
-            path = os.path.join(EX_DIR, f)
-            text = open(path, encoding='utf-8').read()
-            title = f
-            tm = re.search(r'^#\s+(.+)$', text, re.M)
-            if tm:
-                title = tm.group(1).strip()
-            qs = re.findall(r'^\*\*(\d-\d\d)\*\*　(.+)$', text, re.M)
-            self.lessons.append((no, title, path, qs))
-
-    def _load_ans(self):
-        if not os.path.isdir(ANS_DIR):
-            return
-        for f in sorted(os.listdir(ANS_DIR)):
-            if not f.endswith('.md'):
-                continue
-            text = open(os.path.join(ANS_DIR, f), encoding='utf-8').read()
-            parts = re.split(r'^##\s+(\d-\d\d)　(.+)$', text, flags=re.M)
-            # parts: [前言, qid, title, body, qid, title, body, ...]
-            for i in range(1, len(parts) - 2, 3):
-                qid, title, body = parts[i], parts[i + 1].strip(), parts[i + 2]
-                sqls = re.findall(r'```sql\n(.*?)```', body, re.S)
-                rest = re.sub(r'```sql\n.*?```', '', body, flags=re.S)
-                notes = []
-                for ln in rest.splitlines():
-                    t = ln.rstrip()
-                    if not t.strip():
-                        continue
-                    t = t.replace('**', '').replace('`', '').strip()
-                    if not t or re.fullmatch(r'-{3,}', t):
-                        continue
-                    notes.append(t)
-                self.answers[qid] = {
-                    'title': title,
-                    'sql': [s.rstrip() for s in sqls],
-                    'notes': notes,
-                }
+        sys.path.insert(0,REPO_DIR)
+        from course import LESSONS
+        for group in LESSONS:
+            qs=[]
+            for q in group['tasks']:
+                text=q['text']
+                if q['kind']=='quiz':
+                    text+='  '+'  '.join(k+'. '+v for k,v in zip('ABC',q['options']))
+                qs.append((q['id'],text))
+                self.answers[q['id']]={'title':q['title'],'sql':[q['sql']],'notes':[q['note'] or q['hint']]}
+            self.lessons.append((group['no'],group['title'],REPO_DIR,qs))
 
     def lesson_of(self, qid):
         for no, title, path, qs in self.lessons:
@@ -329,7 +297,7 @@ class Library:
         if not self.lessons:
             print(f'{C_WARN}没找到 exercises 目录：{EX_DIR}{C_OFF}')
             return
-        print(f'\n{C_HL}练习课（题目文件在 {EX_DIR}）{C_OFF}\n')
+        print(f'\n{C_HL}练习课（完整题库见项目里的自学手册）{C_OFF}\n')
         for no, title, path, qs in self.lessons:
             print(f'  第 {no} 课　{lesson_label(title)}　　{C_DIM}{len(qs)} 题{C_OFF}')
         print(f'\n  看某课题目：{C_HL}.ex 1{C_OFF}')
@@ -363,7 +331,8 @@ class Library:
     def show_answer(self, arg):
         if '..' in arg:
             lo, hi = arg.split('..', 1)
-            ids = [k for k in sorted(self.answers) if lo <= k <= hi]
+            keys=list(self.answers)
+            ids = keys[keys.index(lo):keys.index(hi)+1] if lo in keys and hi in keys else []
             if not ids:
                 print(f'{C_WARN}这个范围里没有答案：{arg}{C_OFF}')
                 return
@@ -395,8 +364,6 @@ class Repl:
     def _cmd(self):
         cmd = [self.mysql, '-h', self.host, '-P', self.port, '-u', self.user,
                '--default-character-set=utf8mb4', '--table', '-D', self.db]
-        if self.password:
-            cmd.append('-p' + self.password)
         return cmd
 
     def run(self, sql):
@@ -439,7 +406,7 @@ class Repl:
         self.execute('SHOW TABLES;')
 
     def show_schema(self, table):
-        self.execute(f'SHOW CREATE TABLE {table};')
+        self.execute(f'DESCRIBE {table};')
 
     def show_counts(self):
         self.execute("SELECT 'users' AS t, COUNT(*) AS n FROM users "
@@ -472,13 +439,18 @@ def banner(cfg, lib):
 def main():
     ap = argparse.ArgumentParser(description='SQL 练习控制台')
     ap.add_argument('--host', default=os.environ.get('PRACTICE_HOST', '127.0.0.1'))
-    ap.add_argument('--port', default=os.environ.get('PRACTICE_PORT', '3307'))
+    ap.add_argument('--port', default=os.environ.get('PRACTICE_PORT', '3306'))
     ap.add_argument('--user', default=os.environ.get('PRACTICE_USER', 'root'))
-    ap.add_argument('--db', default=os.environ.get('PRACTICE_DB', 'practice'))
-    ap.add_argument('--password', default=os.environ.get('PRACTICE_PASSWORD', ''))
+    ap.add_argument('--db', default=os.environ.get('PRACTICE_DB', 'mysql_study_lab'))
+    ap.add_argument('--ask-password',action='store_true',help='交互输入 MySQL 密码')
     ap.add_argument('--mysql', default=find_mysql())
     args = ap.parse_args()
 
+    import getpass, shutil
+    if not args.mysql or not shutil.which(args.mysql):
+        print('未找到 mysql 客户端。可双击「开始练习.bat」离线做题，或配置 MYSQL_HOME 后重试。')
+        return 1
+    args.password=getpass.getpass('MySQL 密码（输入时隐藏）: ') if args.ask_password else os.environ.get('PRACTICE_PASSWORD','')
     lib = Library()
     repl = Repl(args.mysql, args.host, args.port, args.user, args.db, args.password)
 
@@ -493,6 +465,7 @@ def main():
         return 1
 
     banner(args, lib)
+    print('原生 MySQL。此处修改会保留，每次提交是独立连接，事务请在同一批次或 mysql 客户端练习。')
     buf = []
     continuation_shown = False
 
@@ -504,6 +477,11 @@ def main():
             print('\n再见。')
             return 0
 
+        if line.strip()=='.cancel':
+            buf=[]
+            continuation_shown=False
+            print('已取消当前输入。')
+            continue
         if not buf and line.strip().startswith('.'):
             cmd = line.strip()
             if cmd in ('.quit', '.exit', '.q!', '.qq'):
@@ -530,10 +508,10 @@ def main():
             m = re.match(r'\.ex\s+(\d+)$', cmd)
             if m:
                 lib.show_lesson(int(m.group(1))); continue
-            m = re.match(r'\.(?:q|题目)\s+(\d-\d\d)$', cmd)
+            m = re.match(r'\.(?:q|题目)\s+(\d+-\d\d)$', cmd)
             if m:
                 lib.show_question(m.group(1)); continue
-            m = re.match(r'\.(?:ans|答案)\s+(\d-\d\d(?:\.\.\d-\d\d)?)$', cmd)
+            m = re.match(r'\.(?:ans|答案)\s+(\d+-\d\d(?:\.\.\d+-\d\d)?)$', cmd)
             if m:
                 lib.show_answer(m.group(1)); continue
             if cmd == '.tables':
@@ -543,8 +521,6 @@ def main():
             if cmd.startswith('.schema'):
                 parts = cmd.split()
                 repl.show_schema(parts[1] if len(parts) > 1 else 'orders'); continue
-            if cmd == '.cancel':
-                print(f'{C_DIM}已清空输入。{C_OFF}'); buf = []; continuation_shown = False; continue
             print(f'{C_WARN}未知命令：{cmd}　（.help 看可用命令）{C_OFF}')
             continue
 
