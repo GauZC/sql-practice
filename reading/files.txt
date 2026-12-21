@@ -1,0 +1,82 @@
+目录|src,source|应用源码|先找主入口和模块，再按功能追踪。Maven 的 src/main 和 src/test 分别承载生产代码和测试。
+目录|app,application|应用模块|可能是应用根目录、Android 模块或 Next.js 路由目录。结合相邻清单、启动方式判断。
+目录|web,frontend,client|前端工程|优先看 package.json、入口脚本与页面目录。也可能只是后端提供的静态文件。
+目录|server,backend|后端工程|优先看启动脚本、接口注册、服务和依赖清单。和前端目录可以有不同语言。
+目录|pages,views,screens|页面或视图|从 URL 或菜单定位完整页面，跟进页面引用的组件。Django 的视图也可能是处理请求的 Python 函数。
+目录|components,widgets|可复用组件|表格、按钮、弹窗常在这里。先列出引用它的页面，只改一页时考虑页面参数。
+目录|layouts,layout|公共布局|常定义导航和页脚。Android 的 res/layout 通常是单个界面的 XML 文件。
+目录|router,routes|路由映射|从页面地址或 HTTP 方法和路径找到实际处理器，留意统一前缀和嵌套路由。
+目录|api,clients|接口适配|在前端通常封装网络请求，在服务端可能注册接口。先看调用方向，再决定改请求还是响应。
+目录|controllers,handlers,controller|请求处理|解析请求、调用服务、组织响应。新增输入或错误响应时常需要调整。
+目录|services,service|业务逻辑|优惠、报表、校验等规则可能集中在这里。看看还有哪些入口会调用同一个服务。
+目录|repositories,repository,dao|数据访问|封装增删改查。遇到漏字段、重复结果或排序问题，核对查询语句及映射。
+目录|models,entity,entities|数据模型|可能对应数据库表，也可能存放业务对象。查使用的 ORM、迁移和序列化设置。
+目录|dto,schemas,serializers|接口字段定义|约束参数、输出和校验。数据库中已有字段不代表客户端能收到它。
+目录|state,stores,store|共享状态|关注状态来源、更新、缓存和界面刷新。不要把临时界面状态当作持久数据。
+目录|hooks,composables|界面复用逻辑|React 自定义钩子、Vue 组合函数常处理拉取数据、等待和错误状态。
+目录|templates|渲染模板|从服务端 render 调用找模板和传入字段。文字可能来自模板或翻译资源。
+目录|static,public|公开静态资源|查图片、图标和原样复制的文件。核对构建配置与访问路径，不放私密配置。
+目录|assets,images,icons|资源文件|图片、字体、图标可能参与打包。更名还需修改引用或资源索引。
+目录|styles,css,theme|样式与主题|全局变量可能影响大量页面。先定位选择器和生效范围。
+目录|locales,i18n,values,values-zh|本地化文案|用翻译键或 Android 资源名定位每种语言的文字，别破坏占位符。
+目录|config,settings|配置|查默认值、开发和生产差异，以及启动时是否被环境变量覆盖。
+目录|data,db|数据与脚本|区分种子、真实数据、数据库文件、查询和生成结果。先确认谁读写，避免误改客户数据。
+目录|migration,migrations|数据库结构演进|已应用的变更通常保留，再新增后续版本。检查旧数据、默认值和升级方式。
+目录|tests,test,__tests__|自动化测试|从用例命名和断言确认预期。新增规则时补正常、边界和失败例子。
+目录|fixtures,mocks,__mocks__|测试与模拟输入|确认加载它的是测试、演示还是真实服务。只改模拟数据可能只让演示看起来正常。
+目录|e2e,androidTest|集成验证|通过浏览器、设备或应用整体检查真实流程，和单元测试的运行环境不同。
+目录|scripts,tools|工程脚本|导入数据、生成资料和打包常在这里。运行前核对输入、输出与影响范围。
+目录|docs,doc|说明与契约|先找架构、启动、接口与交付说明。功能变更后检查文档是否仍与实现一致。
+目录|lib,utils,common,shared|共享能力|工具、基础库或公共实现。改一个函数之前先找全部调用方，有些 lib 存放外部库。
+目录|include,inc|头文件|C 和 C++ 对外声明、结构体与宏。更改接口要同步实现、调用者及相关构建目标。
+目录|forms,ui|界面描述|查设计器源文件和控件名，UI 生成物通常需要从这里重新生成。
+目录|res,resources|应用资源|包含布局、配置和图片。核对资源索引、构建清单和语言限定目录。
+目录|drivers,hal,bsp|底层与板级支持|先区分厂家库、板级配置和自有封装。改业务阈值通常不需要碰硬件驱动。
+目录|.github,workflows|协作与自动化|.github/workflows 下的 YAML 常决定构建与检查条件。阅读触发分支和实际测试命令。
+目录|node_modules,.venv,venv,third_party,vendor|依赖与外部代码|第三方库或运行环境可能远比业务代码多。识别主语言时先排除，升级时回到依赖来源。
+目录|dist,build,out,release,target,.next,generated,__pycache__,coverage|生成结果|常为打包、编译、测试或缓存输出。回到源码与生成脚本修改，先核实仓库约定。
+目录|.git,.idea,.vscode|仓库或编辑器元数据|Git 内部信息和编辑器设置不代表业务技术栈。启动配置可以提供调试入口线索。
+文件|README.md,README.rst|项目说明|先找启动命令、依赖、版本、环境和目录说明。再核对配置与实际导入，文档可能滞后。
+文件|package.json|JavaScript 生态清单|看 scripts、dependencies、devDependencies 以及工作区配置。它也可能只负责前端工具，不能仅凭它断言 React。
+文件|package-lock.json,yarn.lock,pnpm-lock.yaml|依赖锁|记录具体解析版本。先看工程使用哪个包管理器，不要混用或手动替换解析记录。
+文件|tsconfig.json,jsconfig.json|语言工具配置|看源码范围、严格模式、路径别名。路径别名还要与运行或构建系统保持一致。
+文件|vite.config.ts,vite.config.js|构建和开发配置|检查插件、开发代理和构建路径。Vite 可以服务不同框架，不能单凭它判定前端类型。
+文件|next.config.js,next.config.mjs,next.config.ts|Next.js 配置|结合 next 依赖与 app 或 pages 确认项目结构。配置常控制构建、图片或重定向。
+文件|pyproject.toml|Python 项目清单|可能声明构建方式、依赖、命令入口，也可能只配置检查工具。核对 project 段及源码导入。
+文件|requirements.txt,Pipfile,poetry.lock,uv.lock|Python 依赖与版本|识别依赖工具、框架和运行环境。清单可能引用其他文件，锁定结果通常由工具维护。
+文件|manage.py,wsgi.py,asgi.py|Python 管理或服务入口|manage.py 常调 Django 命令。WSGI 或 ASGI 是应用服务接口，需看实际加载哪个对象。
+文件|__init__.py,__main__.py|Python 包入口线索|前者在包导入时执行，可能注册或创建对象。以 python -m 运行包时可从后者进入。
+文件|pom.xml|Maven 项目描述|看模块、依赖、插件和 Java 版本。确认 Spring Boot 还需找 starter、启动类或注解。
+文件|build.gradle,build.gradle.kts,settings.gradle,settings.gradle.kts|Gradle 构建脚本|settings 决定包含哪些模块，build 描述插件和依赖。.kts 是脚本语言，不说明业务必用 Kotlin。
+文件|application.yml,application.yaml,application.properties|应用配置|Spring 项目常用。查激活环境、端口、数据源以及部署参数是否覆盖。
+文件|AndroidManifest.xml|Android 组件声明|从 MAIN、LAUNCHER 定位首屏，再看对应 Activity、布局与资源。
+文件|CMakeLists.txt,Makefile|原生构建入口|核对生成库还是程序、实际参与编译的源文件、头文件目录和链接依赖。两者都可能用于多种语言。
+文件|Dockerfile,compose.yaml,docker-compose.yml|容器与服务编排|前者描述镜像构建及启动，后者常配置服务关系、端口和挂载。查容器实际工作目录。
+文件|.env,.env.local,.env.example|环境配置|.example 通常提供变量名和示例，真实值由部署或本机提供。只核对变量名与来源，不要分享密钥。
+文件|.gitignore|忽略规则|说明哪些未跟踪文件通常不纳入 Git。不能用于撤回已经提交的文件或替代配置管理。
+文件|index.html|网页入口线索|可能是整个静态页面，也可能只挂载应用。看 script、根节点和构建工具配置。
+文件|openapi.yaml,openapi.json|HTTP 接口契约|看方法、路径、必填参数、字段类型和错误响应。与真实响应及前端类型交叉核对。
+后缀|.py,.pyw|Python 源码|查启动命令、导入、函数调用和包路径。单个构建脚本不足以证明项目主语言。
+后缀|.js,.mjs,.cjs|JavaScript|浏览器脚本或 Node.js 模块。.mjs 与 .cjs 常明确模块格式。根据入口和运行环境区分前后端。
+后缀|.ts,.d.ts|TypeScript 与类型声明|.ts 可含业务逻辑，.d.ts 主要描述类型。改声明不代表运行时已经返回对应字段。
+后缀|.tsx,.jsx|带 JSX 的组件或页面|可在代码中表达界面。通常结合导入和依赖判断具体库，不能仅凭后缀认定 React。
+后缀|.vue,.svelte|单文件组件|常把组件结构、逻辑和样式放在同一文件。看路由和组件的引用关系判断影响范围。
+后缀|.html,.htm,.jinja,.j2|网页与模板|确认是静态文件还是服务器或前端框架渲染，找模板变量的提供者。
+后缀|.css,.scss,.less,.module.css|样式表|普通样式可能跨页生效，CSS 模块常局部生效。SCSS 与 Less 一般经过工具处理。
+后缀|.java,.kt,.kts|JVM 源码与脚本|.java 表示 Java，.kt 表示 Kotlin，.kts 常见于 Kotlin 脚本。结合源码目录与插件判断目标平台。
+后缀|.c,.cpp,.cc,.cxx|原生实现|.c 通常是 C，后三者常为 C++。结合编译选项、目标和头文件确定实际编译方式。
+后缀|.h,.hpp,.inl|声明与内联定义|.h 可供 C 或 C++ 使用，.hpp 常见于 C++。模板与内联实现也可能就在头文件中。
+后缀|.ui,.qrc,.qml,.pro|Qt 工程文件|依次常表示设计器布局、资源清单、声明式界面和 qmake 项目描述。Python 与 C++ 都能使用 Qt。
+后缀|.ioc,.ld,.s,.asm|硬件配置与底层输入|常见于硬件配置、链接脚本和启动汇编。结合芯片型号和构建说明定位自有应用。
+后缀|.cs,.csproj,.sln|C# 和 .NET 工程|依次是源代码、项目描述和解决方案。桌面窗口也可能只是另一种语言服务的外壳。
+后缀|.go,.rs,.php,.rb,.swift,.dart|其他开发语言|依次常为 Go、Rust、PHP、Ruby、Swift、Dart。依赖清单和主入口是确认应用边界的下一步。
+后缀|.json,.yaml,.yml,.toml,.ini,.properties|结构化数据与配置|内容可能是配置、依赖、接口示例、翻译或业务数据。先找读取它的代码和生效环境。
+后缀|.xml|结构化描述|可能是 Android 布局、Maven 清单或业务数据。先看路径、文件名和根元素。
+后缀|.sql,.db,.sqlite,.sqlite3|数据库脚本与数据文件|.sql 常是可读语句，后几种可能是真实数据库。改结构先找迁移，避免把数据文件当作文本源码。
+后缀|.csv,.tsv,.xlsx|表格数据|确定由生产导入器还是测试加载。列名和单位变化常需要同步调整解析与样本。
+后缀|.test.tsx,.spec.ts,.test.js,.spec.js|测试文件|可能与组件放在同一目录。看 describe、test、expect 找目标行为与预期。
+后缀|.md,.rst,.txt|说明和文本|看名称和加载方。README 常为说明，但 requirements.txt 和本课程教材都直接被程序读取。
+后缀|.sh,.ps1,.bat,.cmd|自动化脚本|先辨别使用的 Shell、切换到哪个目录、调用什么程序，再判断是启动、测试还是发布。
+后缀|.png,.jpg,.webp,.ico,.svg|图片与图标|确认是源素材还是构建后生成的副本。SVG 可读，其他常见格式一般是二进制。
+后缀|.o,.obj,.a,.lib,.so,.dll|编译与链接产物|常为目标文件、静态库、导入库或动态库。要修改实现需找到源项目或调整依赖版本。
+后缀|.exe,.apk,.jar,.class,.bin,.pyc|交付物或中间产物|依次可见于 Windows 程序、Android 安装包、Java 包与字节码、二进制和 Python 缓存。先找构建来源。

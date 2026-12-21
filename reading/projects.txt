@@ -1,0 +1,288 @@
+# shop|订单管理台|order-desk|TypeScript + Vue 3 前端，Python + FastAPI 后端|JavaScript + React 前端，Node.js 后端|Python + Django 服务端模板|这是前后端分离的仓库。web 的依赖中有 vue，入口调用 createApp，单文件组件后缀为 .vue。server 的依赖和入口都指向 FastAPI。按运行单元判断主语言，不能用整个仓库里数量最多的后缀代替判断。
+read README.md|启动说明|前端 npm run dev · 后端 uvicorn app.main:app|两条启动命令意味着两个运行单元。分别进入 web 和 server，看入口、依赖和端口如何对应。
+wp web/package.json|前端依赖|scripts.dev = vite · dependencies = vue, vue-router|Vite 负责开发与构建，vue 才是界面框架。改依赖时还需使用相应包管理器更新锁文件。
+lock web/package-lock.json|版本锁定|node_modules/vue → 3.x|锁定 npm 实际解析的依赖树。排查环境差异时核对它，页面文案不在这里改。
+we web/src/main.ts|前端入口|createApp(App).use(router).mount('#app')|创建 Vue 应用，安装路由，把根组件挂到网页。要找某个页面，继续看路由表。
+wr web/src/router.ts|页面路由|/orders → pages/Orders.vue|把浏览器网址与页面组件关联。调整页面地址或新增导航入口时检查这里。
+page web/src/pages/Orders.vue|订单页|listOrders() → rows → <OrderTable :rows="rows" />|页面负责加载数据和组织筛选条件，表头与行内容交给共享表格。
+view web/src/components/OrderTable.vue|共享表格|列「金额」 → row.total · 模板显示元|控制每一行的展示和所有引用页面的列标题。更改标题无需换接口字段。
+api web/src/api/orders.ts|接口客户端|listOrders → GET /api/orders → { total: number }[]|集中定义请求路径和前端响应类型，当前直接返回原始数组。页面不重新计算价格。
+css web/src/styles/theme.css|全局样式|--brand: #08745e|各页面共用的主题色。只改一个表头文案时不要改全局主题。
+pkg server/requirements.txt|后端依赖|fastapi · uvicorn · sqlalchemy · pytest|Python 包清单。服务器、Web 框架、数据访问和测试工具分工不同。
+boot server/app/main.py|后端入口|app = FastAPI() · include_router(orders.router, prefix="/api")|服务器导入这个 app。路由模块里的 /orders 和这里的 /api 合成完整接口路径。
+ctrl server/app/routes/orders.py|接口路由|GET /orders → return list_orders()|接收请求并原样返回服务结果。本例没有额外的响应字段白名单。
+svc server/app/services/orders.py|业务规则|total = price × qty − discount · 返回 {total}|查询已有单价、数量和优惠额，统一计算折后总价并组装返回字典。金额规则在这里维护。
+repo server/app/repositories/orders.py|数据访问|SELECT price, qty, discount FROM orders|把数据库记录交给服务层。现有查询已经提供优惠额，复用它无需迁移表结构。
+test server/tests/test_orders.py|接口回归|原价 100，优惠 15 → total 85|已有接口测试。规则和返回字段变化时，更新断言并加边界样本。
+dist web/dist/assets/index.js|构建产物|打包后的压缩脚本|重新构建会覆盖这里的内容。即使搜到旧标题，也要回到源码组件修改。
+> page api ctrl svc repo|页面请求订单，客户端拼接接口路径，后端路由转给服务，服务再到仓储读数据。响应沿原路返回，页面把 rows 交给表格。前端页面路由与后端 API 路由是两套映射。
+? 找启动入口|前端和后端分别从哪个源码文件创建应用？只选两个真正创建应用对象的文件。|we boot|先看 README 的两个启动命令，再核对创建应用的语句。依赖清单说明用什么，路由表说明往哪去。
+? 追踪数据|从页面发起请求到读取数据库，选出调用路径上的五个文件。排除启动配置和仅展示结果的组件。|page api ctrl svc repo|顺着 listOrders、GET /api/orders、list_orders 和 SELECT 核对。若响应正确但列值为空，下一步才检查表格字段绑定。
+? 改表头|所有引用订单表格的页面都要把“金额”改为“实付金额”。字段名和计算方式保持不变。只选直接修改的源码。|view|标题属于复用表格。打开两个引用页，确认标题同步变化、金额数值不变。改 dist 会在下次构建时丢失。
+? 修金额规则|优惠超过原价时，实付最低为 0。接口格式不变。选出实现规则和补接口回归的文件。|svc test|在服务层处理下限，测试优惠等于和大于原价时都为 0，普通订单仍为 85。前端单独遮掉负数会让其他客户端继续收到错误值。
+? 跨层加字段|所有订单表格新增“优惠额”列。仓储已读 discount，路由和页面原样转发。选出新增返回字段、前端类型、列展示和后端断言需要修改的文件。|svc api view test|先让服务返回 discount 并加断言，再对齐前端类型和表格。用 0 和 15 两笔订单核对显示，不必再建列或修改页面路由。
+
+# react|客服工单台|ticket-board|TypeScript + React，Vite 构建|Vue 单文件组件应用|Java Spring MVC 模板|.tsx 可含 JSX，但不能单靠后缀推定框架。清单包含 react 和 react-dom，main.tsx 用 createRoot 挂载。Vite 配置说明开发与打包方式，未提供生产后端。
+pkg package.json|依赖与脚本|react · react-dom · vite · vitest|scripts 说明 dev、build、test 各运行哪个工具。Vitest 执行测试，不是 UI 框架。
+cfg vite.config.ts|开发服务器|server.proxy["/api"] → localhost:8000|本地开发时转发 API，生产站点由部署环境处理。改它不一定影响线上。
+ts tsconfig.json|类型检查|strict: true · paths: @/* → src/*|告诉 TypeScript 如何检查项目和解析别名。编译器接受的路径还要与构建工具一致。
+html index.html|网页外壳|#root · module /src/main.tsx|浏览器载入这个文件，随后执行模块脚本。具体工单页面不写在这里。
+main src/main.tsx|应用入口|createRoot(root).render(<App />)|挂载 React 根组件，后续页面由 App 选择。
+app src/App.tsx|页面路由|/tickets → TicketList|注册工单页地址。新增页面才需要考虑这里。
+page src/pages/TicketList.tsx|列表页|useTickets(filter) → <TicketCard ticket={t} />|拥有页面标题和筛选控件，读取钩子返回的数据。每张卡片交给子组件。
+hook src/hooks/useTickets.ts|数据钩子|loadTickets(filter) → loading, error, data|封装加载和失败状态，完整保留接口对象。共享请求状态问题从这里排查。
+api src/api/tickets.ts|请求适配|GET /api/tickets · Ticket = { subject, status }|定义响应类型，原样返回数组。本例服务端还传了 owner，前端类型没声明。
+view src/components/TicketCard.tsx|工单卡片|<h3>{ticket.subject}</h3> · label(ticket.status)|所有卡片都从这里生成标题和状态，文案映射来自独立工具。
+util src/lib/status.ts|状态映射|open → 待处理 · closed → 已结束|纯展示规则。调整状态中文名时无需改后端枚举值。
+css src/components/TicketCard.module.css|组件样式|.subject { font-size: 14px }|由卡片组件导入的 CSS 模块，影响本组件的局部外观。
+test src/components/TicketCard.test.tsx|组件测试|断言“待处理”并检查标题|验证组件渲染。新字段要加入测试输入及预期文字。
+mock mocks/tickets.json|开发样本|[{ subject: "退款", status: "open" }]|开发演示的假数据，生产接口不读取它。补演示字段要同步这里。
+> app page hook api|路由选择页面，页面调用数据钩子，钩子访问请求模块。数据回来后页面把每张工单交给卡片，卡片再读取状态映射和样式。
+? 找挂载点|从 HTML 壳进入后，哪个文件把 React 根组件挂载到页面？|main|入口脚本由 index.html 引用。页面路由由 App 注册，实际挂载调用在 main.tsx。
+? 查加载失败|工单一直转圈。选出列表页、管理 loading 的钩子和请求接口的三个文件。|page hook api|顺序检查页面有没有发起加载、请求有没有结束、成功和失败路径是否都结束等待。样式无法修复状态。
+? 改局部样式|仅把工单卡片标题字号改为 16px，现有类名可用。|css|核对该卡片和其他页面标题，确保只有使用这个 CSS 模块的标题受到影响。
+? 改状态文案|将所有 open 展示为“待认领”，接口枚举不变。更新映射和已有组件断言。|util test|改状态映射后用 open 与 closed 两个样本回归，组件结构和模拟数据里的枚举值不需要变。
+? 接入负责人|接口已返回 owner，页面和钩子透传对象。补全前端类型、卡片展示、开发样本和组件测试。|api view mock test|验证负责人有值、缺失时的占位文字。模拟数据不等于真实接口，两种来源都要核对。
+
+# next|内容发布站|story-hub|TypeScript + Next.js App Router|纯静态 HTML|只使用 Vite 的 Vue 应用|next 依赖、next dev 和 app 目录的 page.tsx、layout.tsx、route.ts 一起指向 Next.js App Router。页面和服务端处理器可在同一个工程中。
+pkg package.json|依赖清单|scripts.dev = next dev · next, react|框架会寻找约定目录，未必能看到项目手写的 main.tsx。
+cfg next.config.mjs|框架配置|images · redirects|处理框架级别的图片配置和重定向，文章内容不在这里维护。
+layout app/layout.tsx|公共布局|<Header /> · {children} · <Footer />|所有页面共同的外层布局。这里直接写了页脚版权文案。
+home app/page.tsx|首页入口|listPublished() → <StoryCard />|对应 /，由服务端页面直接调用数据模块，列表只展示已发布内容。
+detail app/stories/[slug]/page.tsx|详情页面|slug → getStory(slug) → <Article />|方括号表示动态路径片段。/stories/spring 里的 spring 是文章标识。
+api app/api/stories/route.ts|接口入口|GET → listPublished() → JSON|供外部客户端访问的 /api/stories。首页直接调数据函数，不经此 HTTP 接口。
+card components/StoryCard.tsx|摘要组件|标题、摘要、详情链接|首页卡片的展示结构，正文由详情组件负责。
+body components/Article.tsx|正文组件|article.title · article.content|详情页传入完整文章，这里决定标题下面展示哪些内容。
+lib lib/stories.ts|数据与筛选|listPublished、getStory · 读取 stories.json|读取完整记录，按状态筛选，两个函数均不裁剪字段。这里也定义 Story 类型。
+data data/stories.json|文章数据|{ slug, title, content, published }|这个教学站的真实内容来源，更新后按部署方式重新构建或发布。
+test tests/stories.test.ts|数据测试|校验已发布列表和详情查询|验证草稿过滤、字段完整性和不存在的文章。
+out .next/server/app/page.js|生成文件|编译后的服务端页面|由 Next.js 构建生成。重新构建会覆盖手工修改。
+> home lib data|首页在服务端直接读取公共数据函数，外部接口也复用它。浏览器没请求 /api/stories 不代表页面没读文章。先分清页面路线和 API 路线。
+? 找详情入口|打开 /stories/spring 时，哪一个文件决定这条详情页面路由？|detail|按目录对照 URL，动态部分由 [slug] 接收。route.ts 在这个工程里用于 JSON 接口。
+? 还原首页取数|只选首页入口、数据函数和实际数据文件。不要包含外部 API 或展示组件。|home lib data|看首页直接调用的是 listPublished 还是 fetch。抓不到额外 HTTP 请求时别漏掉服务端读数据的路径。
+? 改全站页脚|所有页面页脚的版权文案同时更新，文字直接写在公共布局内。|layout|打开首页和动态文章详情，确认两处都更新。不要逐页复制同一处文字。
+? 修草稿泄漏|首页与外部列表接口都误展示草稿。选出共享筛选规则和回归测试。|lib test|修复 listPublished 的判断，同时对比首页和 JSON 接口。删除草稿数据会掩盖问题。
+? 给详情加作者|新增必填作者。修改真实内容、Story 类型、详情正文展示和字段完整性测试。详情页传完整对象，首页卡片不变。|data lib body test|老文章都要补作者，再检查动态页显示和缺作者时测试能否失败。检查外部接口是否也会随完整记录新增字段。
+
+# express|库存接口服务|stock-api|JavaScript + Node.js + Express|React 单页应用|Python + Flask|package.json 里的 start 启动 node，express 提供 HTTP 路由。没有组件目录也能是完整服务。Node.js 是运行环境，npm 管理包，两者不决定是否使用前端框架。
+pkg package.json|启动与依赖|start: node src/server.js · express, pg|确认启动脚本指向谁。pg 是 PostgreSQL 客户端，不能把整个工程认作 SQL 脚本。
+env .env.example|配置样例|PORT=3000 · DATABASE_URL=示例|供新环境复制参考。修改模板不会自动改变已部署环境的变量。
+main src/server.js|进程入口|app.listen(config.port)|负责真正监听。应用工厂和监听拆开后，测试可以直接复用 app。
+cfg src/config.js|配置解析|process.env.PORT → 默认 3000|读取环境变量，在缺少配置时采用默认值。线上设置可以覆盖它。
+app src/app.js|应用装配|express() · app.use('/api', stockRoutes)|挂载中间件与路由前缀。这个文件不调用 listen。
+route src/routes/stock.js|接口路由|GET /items → controller.list|和 /api 前缀组合成 /api/items。这里也登记兼容旧路径的别名。
+ctrl src/controllers/stock.js|请求解析|读取 req.query.min · 返回 {items}|负责接收参数和打包响应，将 min 传给业务函数。
+svc src/services/stock.js|筛选规则|repo.all() → 按 min 筛选|统一定义库存阈值是否包含等号，读取来自仓储的完整记录。
+repo src/db/items.js|查询模块|SELECT id, qty FROM items|数据库查询只返回已有两列。新增数据库字段时核对投影。
+mig migrations/001_init.sql|历史迁移|CREATE TABLE items (id, qty)|已应用到共享环境，作为结构历史保留。演进时新增迁移。
+docs docs/openapi.yaml|接口契约|GET /api/items · 参数 min · 返回 id, qty|调用者按这份契约接入。路径、字段或输入语义变化要同步。
+test test/items.test.js|接口测试|请求 /api/items?min=1 · 校验边界|测试直接加载 app，检查路径和响应。未启动真实生产监听。
+> app route ctrl svc repo|应用挂载统一前缀，路由把请求转给控制器。控制器转发参数，服务读取仓储结果后筛选。对外契约在 docs 里单独维护。
+? 找监听位置|启动命令最终执行哪个源文件来监听端口？|main|沿 package.json 的 start 找到 server.js，再追到 config.js 看端口来源。
+? 追阈值参数|只选解析 min、应用规则、读取库存的三个文件。|ctrl svc repo|先看输入是否正确转成数字，再查比较规则，最后核对数据库实际读回的数量。
+? 改默认端口|未传环境变量时默认改为 3100，配置样例也要同步。只改解析和示例。|cfg env|用未指定端口和显式指定端口两种启动方式验证。监听代码只使用解析结果。
+? 修边界条件|文档已经写明“至少 min 件”，实际等于 min 被排除。只改筛选规则和接口测试。|svc test|测试数量比阈值小一、相等、大一的三条记录。契约已经正确，数据库查询没有阈值条件。
+? 增加兼容路径|保留旧路径，再把 /api/products 指向同一个列表处理器。更新路径挂载项、OpenAPI 和接口回归。|route docs test|只需在已有 /api 根前缀下加别名。两个地址应返回相同结果，不要复制业务层或改历史迁移。
+
+# django|课程报名站|classroom|Python + Django|Java + Spring Boot|Python + FastAPI|manage.py、settings.py、urlpatterns 和 Django 依赖共同说明这是 Django。每个业务应用可以带自己的模型、视图、模板和迁移，模板里的 HTML 不代表主要逻辑在 JavaScript。
+read README.md|开发说明|python manage.py runserver|这里给的是开发启动命令。生产入口还要看部署配置。
+pkg requirements.txt|依赖|Django · psycopg|Django 提供 Web、模板和 ORM，数据库驱动是另一层。
+main manage.py|管理入口|execute_from_command_line|运行管理命令，加载项目设置。日常页面文案不放在这里。
+cfg config/settings.py|项目配置|INSTALLED_APPS · ROOT_URLCONF · DATABASES|判断启用哪些应用、根路由和数据库。具体连接值取自环境。
+root config/urls.py|根路由|courses/ → include(courses.urls)|把课程前缀交给独立应用，未在此处展开每一个页面。
+route courses/urls.py|应用路由|<int:pk>/ → views.detail|动态课程编号被送到详情视图。
+view courses/views.py|视图处理|Course.objects.get(pk=pk) → render(detail.html, course)|读出完整课程对象传给模板，报名时调用 enrollment.can_join。
+rule courses/enrollment.py|报名规则|can_join → seats > enrolled|判断名额是否已满，供页面及提交路径复用。
+model courses/models.py|数据模型|Course(title, seats, enrolled)|字段和关系的定义处。新增持久化字段通常要同步迁移。
+tpl courses/templates/courses/detail.html|详情模板|{{ course.title }} · 「立即报名」|服务端渲染页面内容，直接持有按钮文字和详情字段。
+style courses/static/courses/detail.css|静态样式|.enroll-button|模板引用的页面样式，不决定业务可否报名。
+old courses/migrations/0001_initial.py|已执行迁移|创建 Course 表|旧环境上已有执行记录。不要只改历史脚本来更新现有库。
+new courses/migrations/0002_room.py|待新增迁移|计划新增 · AddField room|本例预留的新文件位置。由模型变更生成，再审查老记录的默认值。
+test courses/tests/test_detail.py|页面与规则测试|检查按钮、满员、详情字段|用测试客户端验证渲染和报名判断。
+> root route view model tpl|先匹配两级路由。视图通过模型拿到对象，再把它放入模板上下文。模型与模板没有直接互相调用，视图负责衔接。
+? 找管理入口|本地启动 runserver 的命令从哪个文件进入 Django？|main|根据 README 找 manage.py。它负责命令行调度，实际页面由路由和视图接管。
+? 定位详情地址|/courses/7/ 是由哪两个文件共同匹配并把请求交给哪个视图文件的？|root route view|先消耗 courses/ 前缀，再匹配整数 7，最后调用 detail。模板负责产生 HTML。
+? 改按钮字样|仅把“立即报名”改成“提交报名”，已有页面用例断言旧文字。|tpl test|改模板和断言。CSS 决定样式，视图没有拼接按钮文案。
+? 加名额限制|规定最多只开放 seats 减一的名额，空余一席给候补。已有字段够用，修改共用判断并更新测试。|rule test|检查剩余 2、1、0 席时的结果，并确认页面与提交路径采用同一判断。
+? 新增教室字段|给课程永久保存 room，详情上展示，老数据默认“待定”。选模型、新迁移、模板、回归。|model new tpl test|视图传完整对象，无需再拼字段。检查新库和已有库两种迁移结果，再用历史课程验证“待定”。
+
+# flask|小店日报|daily-report|Python + Flask + Jinja 模板|Python + Django|TypeScript + Next.js|pyproject.toml 列出 Flask，应用工厂注册 Blueprint，模板从 templates 加载。看见 .html 先判断它是静态页面还是服务端填充的模板。
+pkg pyproject.toml|项目声明|project.dependencies = flask, pandas|Python 项目元数据与直接依赖。pandas 用于数据处理，不负责路由。
+entry wsgi.py|部署入口|app = create_app()|部署命令加载 wsgi:app。对象在工厂中装配。
+factory report/__init__.py|应用工厂|Flask(__name__) · register_blueprint(daily)|包初始化文件也能放工厂。本例在这里创建应用并登记各模块。
+route report/routes.py|请求处理|/daily → summary(rows) → render_template|读取数据、组织日报，原样把 summary 放进模板。
+calc report/metrics.py|指标计算|summary → gross, order_count|汇总已读取的记录，把每日指标放入字典，模板按键使用。
+io report/source.py|读取模块|读取 data/orders.csv 的 price、status|负责文件路径、列名和数据格式转换。
+data data/orders.csv|业务数据|price,status · 20,paid|本例导入源。不要为修改统计规则而手动改历史订单。
+tpl report/templates/daily.html|页面模板|今日销售 · {{ summary.gross }}|服务端模板，修改标题和增加指标展示都在此处。
+style report/static/report.css|页面样式|.metric-value|日报数值的字体和颜色。由 HTML 模板引用。
+fixture tests/fixtures/orders.csv|测试输入|两笔 paid|隔离的固定样本，不是日报生产数据。
+test tests/test_daily.py|日报回归|加载 fixtures 并检查金额|计算或显示有变化时补样本和预期。
+> entry factory route calc tpl|启动时工厂登记日报路由。请求到来后读取 CSV，业务模块计算指标，模板负责格式化。测试提供另一份 CSV，互不覆盖。
+? 找应用创建点|部署入口调用的 create_app 在哪里真正创建 Flask 并注册蓝图？|factory|从 wsgi.py 继续追工厂。__init__.py 在这个项目中承担初始化职责。
+? 追查列名错误|源表把 price 改成 amount。定位真实输入、解析列名的模块和汇总函数，只选这三处供检查。|data io calc|确认新列名如何转成业务层使用的字段。测试目录中的同名 CSV 不是这次导入的实际文件。
+? 调整数字外观|所有日报数字改用更大的字体，只需调整已有样式。|style|在窄屏和长金额下检查排版。修改真实数据不会改变字体。
+? 修统计口径|退款行应从销售额排除。选实现、补一行退款的测试样本和断言。|calc fixture test|读取层已提供 status。做同金额的已付与退款两行，断言只累计已付，生产 CSV 原样保留。
+? 新增订单均价|原有两条测试记录够用，字典由路由透传。新增均价计算、模板显示、空单及正常订单断言。|calc tpl test|用销售额除以计入的订单数，先明确没有订单时的显示。测试可直接传空列表，无需修改原样本。
+
+# pyside|照片整理工具|album-desk|Python + PySide6 桌面应用|C++ + Qt 原生应用|Java + Android|.ui 是 Qt Designer 的界面描述，不能直接确定主语言。pyproject、QApplication 的 Python 导入和打包入口表明应用使用 PySide6。桌面框架由事件循环调度回调。
+pkg pyproject.toml|Python 依赖|PySide6 · Pillow · pytest|Qt 的 Python 绑定负责窗口，Pillow 处理照片。依赖与业务文件分开。
+main src/album/main.py|窗口入口|QApplication → MainWindow.show → app.exec|创建窗口后进入事件循环。真实按钮操作通常不在这里。
+ui ui/main_window.ui|可编辑界面|QPushButton · objectName=sortButton · 文字“整理”|设计器的源界面，按钮文字和布局在这里维护。重生成时保留原控件名。
+gen src/album/generated/ui_main.py|自动生成绑定|Generated by pyside6-uic · setupUi|从 .ui 生成，窗口会导入它。本项目构建前自动重建且不提交生成文件。
+win src/album/window.py|交互协调|sortButton.clicked → start_sort → SortJob|绑定点击事件，收集参数，接收完成信号并展示结果。没有耗时算法。
+job src/album/jobs/sort_job.py|后台任务|plan_names(files, pattern) → emit finished|接收窗口传来的命名模板，处理文件并发回完成消息。
+rule src/album/naming.py|命名策略|plan_names · 按拍摄日期命名|确定文件名与冲突处理。可用假路径独立测试，不需要启动界面。
+cfg resources/defaults.json|默认设置|pattern = date · preview = true|新用户默认值，已保存的个人偏好会覆盖它。
+ico resources/album.ico|应用图标|多尺寸图标|打包规格引用的资源，替换同路径图标通常不需改 Python。
+spec album.spec|桌面打包|入口 main.py · datas 包含 defaults.json|PyInstaller 构建输入。新增运行时资源要核对打包清单。
+test tests/test_naming.py|命名测试|两张同日照片的预期文件名|只验证命名策略，覆盖同名照片与缺少日期的情况。
+dist dist/album.exe|发布成品|Windows 桌面程序|重新构建后替换成品。改工作区源码不会让已经交付的 EXE 自动变化。
+> main win job rule|入口创建主窗口，按钮触发后台任务，任务调用命名模块，完成信号再返回窗口。界面布局和打包规格各自走一条构建路径。
+? 找运行入口|哪个文件启动 Qt 事件循环？|main|先对照打包规格中的入口，再找 app.exec。看到 .ui 不能据此认定是 C++。
+? 按钮无响应|从点击绑定到后台任务再到新文件名生成，选三个实现文件。|win job rule|对照控件名与信号，确认后台任务已经启动，再看命名函数是否给出预期结果。
+? 改按钮文字|按钮“整理”改为“按日期整理”。保留控件名。只选手工修改的源文件。|ui|改设计器源文件，按工程流程重建绑定和成品，验证按钮仍有响应。手改 generated 会被覆盖。
+? 改同名处理|相同文件名时追加递增编号，选策略和单元测试。|rule test|先用两张同日照片检验新名字，再验证没有重名时名字保持原样。无需调整窗口。
+? 捆绑默认设置|新装默认关闭预览，同时把打包后丢失的默认配置资源补入清单。只修改默认值及构建输入。|cfg spec|检查 datas 的源路径和包内目标位置。重建后在没有旧偏好的环境启动，再确认旧用户的个人设置仍保留。
+
+# spring|商品服务|catalog-service|Java + Spring Boot，Maven 构建|Android Java 客户端|Python + Flask 服务|pom.xml 中的 Spring Boot starter、@SpringBootApplication 和控制器注解是强线索。Maven 组织依赖和构建，Spring 容器装配对象，JPA 管理实体与仓储。
+pkg pom.xml|构建与依赖|spring-boot-starter-web · data-jpa · flyway|声明 Java 依赖及插件。Maven 的标准主代码目录与测试目录分开。
+wrap mvnw|构建入口脚本|Maven Wrapper|帮助使用工程指定的 Maven 版本。不是业务服务启动类。
+main src/main/java/shop/CatalogApplication.java|启动类|@SpringBootApplication · SpringApplication.run|启动容器，在对应包范围内发现控制器、服务等组件。
+ctrl src/main/java/shop/controller/ItemController.java|对外接口|GET /items/{id} → service.get(id)|绑定路径参数，原样返回 ItemDto，不负责计算折扣。
+svc src/main/java/shop/service/ItemService.java|业务层|repo.findById → 算售价 → new ItemDto|应用规则，把查到的实体映射为响应对象。
+repo src/main/java/shop/repository/ItemRepository.java|仓储|extends JpaRepository<Item, Long>|按主键取完整实体，由框架生成常见查询实现。
+model src/main/java/shop/entity/Item.java|持久化实体|@Entity · price · name|描述数据库字段，本例启用显式迁移管理表结构。
+dto src/main/java/shop/dto/ItemDto.java|响应类型|record ItemDto(String name, int price)|限定客户端能收到的字段，增加实体字段不自动进入 DTO。
+cfg src/main/resources/application.yml|基础配置|server.port: 8080 · spring.profiles|管理默认端口与环境选择，环境配置能覆盖基础值。
+dev src/main/resources/application-dev.yml|开发环境配置|server.port: 8081|只在激活 dev 配置时使用。开发机端口调整优先检查这里。
+mig src/main/resources/db/migration/V2__add_brand.sql|待新增迁移|计划新增 · 商品表增加 brand 列|Flyway 识别的新版本脚本。为已存在的商品设置兼容策略。
+test src/test/java/shop/ItemApiTest.java|接口回归|GET /items/7 → 校验返回字段与售价|验证序列化结果和业务规则，用集成测试库运行。
+jar target/catalog.jar|打包产物|Maven package 输出|构建后运行的 JAR。修改源码后要重新构建并部署目标版本。
+> ctrl svc repo model|请求到控制器，服务通过仓储获得实体。服务再把实体变成 DTO，控制器把 DTO 交给框架序列化。多一列数据不代表响应会多一个字段。
+? 找启动类|哪一个源文件启动应用容器？|main|找框架启动调用。mvnw 是构建工具的包装脚本，pom.xml 描述项目。
+? 响应缺字段|实体查到的数据正确。只选把实体转换成响应的服务、限定字段的类型。|svc dto|从服务的 DTO 构造参数和响应类型同时检查；本例控制器没有二次裁剪。
+? 单改开发端口|只把 dev 环境切到 8091，其他环境保持原样，端口没有外部覆盖。|dev|核对启动日志中的活动环境和监听端口，再用默认环境复核 8080。
+? 修折扣|售价计算的舍入规则错了，字段和 SQL 不变。选规则与接口验证文件。|svc test|在业务层统一修正，用会产生小数的价格和无需舍入的价格回归。
+? 增加品牌|数据库永久新增 brand，接口也要返回。选新迁移、实体、服务映射、DTO 和集成测试。|mig model svc dto test|仓储查完整实体，控制器直接返回 DTO。迁移先兼容旧数据，再核对品牌从实体到 JSON 的每一步。
+
+# android|随手记客户端|pocket-notes|Java + Android Views，Gradle 构建|Kotlin + Jetpack Compose|Java + Spring Boot|Gradle 的 .kts 是构建脚本语言。业务源是 .java，Android 应用插件、Manifest、Activity 和 XML 布局共同说明这是 Java Android Views 项目。不要因看到 .kts 就认定主语言是 Kotlin。
+root settings.gradle.kts|模块清单|include(":app")|先定位应用模块，多模块工程还要检查依赖的库模块。
+pkg app/build.gradle.kts|模块构建|com.android.application · appcompat · room|声明 SDK 配置、应用依赖和构建类型。Room 负责本地持久化。
+manifest app/src/main/AndroidManifest.xml|应用声明|NoteActivity · MAIN · LAUNCHER|声明从桌面启动时进入哪个 Activity，还可包含其他组件及权限声明。
+act app/src/main/java/notes/NoteActivity.java|页面入口|setContentView(activity_note) · save → viewModel.save|加载布局，连接按钮与界面状态。点击事件从这里进入。
+vm app/src/main/java/notes/NoteViewModel.java|界面状态|trim title · repo.save(note)|校验输入并维护保存状态，不直接操作屏幕控件。
+repo app/src/main/java/notes/NoteRepository.java|数据协调|save → dao.insert|将上层保存请求交给本地 DAO，隔离具体存储。
+dao app/src/main/java/notes/NoteDao.java|本地查询|Room · INSERT · ORDER BY updated DESC|决定记录怎样写入和排序。已有 updated 字段。
+layout app/src/main/res/layout/activity_note.xml|页面布局|Button id/save · text=@string/save_note|控件排列和资源引用。文案实际由字符串资源提供。
+str app/src/main/res/values/strings.xml|默认文案|save_note = Save|默认语言环境下的按钮文本，资源键由布局引用。
+zh app/src/main/res/values-zh/strings.xml|中文文案|save_note = 保存|中文环境的本地化资源，保持与默认文案相同的键。
+test app/src/test/java/notes/NoteViewModelTest.java|本地单元测试|校验空标题和正常标题|在本地 JVM 验证输入规则，无需启动完整界面。
+it app/src/androidTest/java/notes/NoteDaoTest.java|设备数据库测试|用 Room 测试库验证写入与排序|在设备或模拟器上验证真实查询行为。
+apk app/build/outputs/app.apk|安装包|Gradle 构建输出|修改后重新构建，检查安装的是新包。应用数据不存放在这里。
+> manifest act vm repo dao|从桌面启动时先由 Manifest 指向 Activity。保存按钮调用 ViewModel，仓储把数据送给 Room DAO。布局和多语言文案通过资源编号协作。
+? 确认启动页面|选出声明桌面启动目标和加载页面布局的两个文件。|manifest act|对照 MAIN、LAUNCHER 和目标类。Gradle 决定怎么构建，不直接指定按钮事件。
+? 追保存过程|从点击“保存”到数据库插入，选出依次处理的四个 Java 文件。|act vm repo dao|用界面、状态、仓储、数据库四个边界判断请求在哪里中断。
+? 改中文文案|仅中文环境把“保存”改为“保存笔记”，默认英文文案不变。|zh|查布局绑定的资源键，再改 values-zh 下对应值。测试两个语言环境。
+? 禁止空白标题|仅含空格的标题不能保存。选负责校验的实现和本地 JVM 测试。|vm test|用空串、全空格和正常标题测试，失败时不应调用仓储。
+? 更改列表顺序|按更新时间从旧到新排列，数据库已有字段。选排序查询和设备数据库测试。|dao it|构造两笔时间不同的记录，检查第一条的更新时间。排序不归按钮布局或 ViewModel 输入测试负责。
+
+# qt|视频导出助手|clip-desk|C++ + Qt Widgets，CMake 构建|Python + PySide6|Java + Android|CMake 目标连接 Qt6::Widgets，main.cpp 创建 QApplication。.ui 是设计器输入，.qrc 是资源清单。C++ 的声明与实现常分文件，改接口要对照调用点。
+cm CMakeLists.txt|构建目标|find_package(Qt6 Widgets) · AUTOUIC · add_executable|登记 .cpp、.ui 和 .qrc，开启自动处理。添加新实现文件时确认它属于正确的构建目标。
+entry src/main.cpp|启动入口|QApplication → MainWindow.show → app.exec|初始化窗口和事件循环。导出任务要继续跟进主窗口信号。
+h include/MainWindow.h|窗口声明|class MainWindow · void onExport()|声明窗口成员和槽函数。仅改现有函数内部实现通常无须改头文件。
+win src/MainWindow.cpp|交互实现|connect(exportBtn, clicked, onExport) · exporter.run(path)|按钮触发后读取参数，调用导出服务，显示完成状态。
+ui forms/MainWindow.ui|界面源文件|exportBtn · “开始导出”|按钮的文字和布局由设计器维护。保留对象名可避免破坏已有信号绑定。
+eh include/Exporter.h|服务接口|Result run(Path path)|对调用者公开导出参数及返回值，签名变化要对照实现与调用者。
+svc src/Exporter.cpp|服务实现|run(path) → open encoder · 默认质量 80|执行实际导出。固定质量定义在实现中，现有签名只传路径。
+res resources/assets.qrc|资源索引|alias logo → images/logo.png|把文件打进程序资源，源码引用别名。换路径需要同步索引。
+img resources/images/logo.png|图标素材|启动页标志|资源索引已经使用这个路径，换同名图片后重新构建。
+test tests/ExporterTest.cpp|服务测试|调用 run(path) · 比较质量和输出路径|验证服务行为。必填参数变化时旧测试也必须更新调用方式。
+gen build/ui_MainWindow.h|生成头文件|由 uic 从 MainWindow.ui 生成|从设计器源文件重建，不能把这里只改一次当成长期修复。
+> entry win svc|入口创建窗口，窗口通过信号进入 onExport，再调用导出实现。编译时头文件提供声明，设计器与资源工具生成必要的构建输入。
+? 找入口|从哪个源文件进入 GUI 事件循环？|entry|查看 CMake 构建目标并找到 QApplication 和 app.exec。构建脚本本身不负责收按钮事件。
+? 跟踪导出|从按钮点击到编码器，选出两个包含实际调用逻辑的 .cpp 文件，不选声明与入口。|win svc|先搜 connect 和 onExport，再看 Exporter::run 的实现。头文件只能说明接口。
+? 改按钮标题|把“开始导出”换成“生成视频”，控件名不变。只选人工编辑的源文件。|ui|界面布局交给 .ui，生成头文件随构建更新。重建后验证点击仍触发原来的槽。
+? 调默认质量|默认值从 80 改为 85，不改函数签名。更新实现和服务测试。|svc test|只改内部默认值。现有参数、调用点和声明不变，测试应核对新值。
+? 暴露新参数|把质量变成 run 的第二个必填参数。窗口已有质量选择器。选服务声明、定义、实际调用点和测试。|eh svc win test|索引所有 run 调用。传入 60 与 90 查看是否分别生效，再做完整构建，不能只改 .h。
+
+# libcpp|图像转换工具|frame-kit|C++ 库与命令行程序，CMake + GoogleTest|C 语言固件|Python + NumPy|一个仓库产出两个目标。CMake 的 add_library 与 add_executable 区分库和工具，.hpp、.cpp 与 C++ 标准设置指向主体语言。测试框架单独链接。
+read README.md|使用约定|frame-cli image.png --width 320|公开的命令行示例。参数名字变化时同步面向用户的说明。
+cm CMakeLists.txt|总构建脚本|add_subdirectory(lib) · add_subdirectory(cli) · tests|把各子工程加入构建，细节由子目录的脚本维护。
+lc lib/CMakeLists.txt|库目标|add_library(frame src/resize.cpp)|显式列出库源文件。新增实现文件要加入这个列表。
+head lib/include/frame/resize.hpp|公开声明|Image resize(Image, Size)|库对外的调用约定。变更签名时要检查所有调用者。
+impl lib/src/resize.cpp|缩放实现|resize → 限制最小宽度|决定缩放结果。命令行和其他调用者共享这个逻辑。
+cc cli/CMakeLists.txt|工具目标|add_executable(frame-cli main.cpp) · link frame|工具依赖库，目标名与源码名不同。定位 CLI 入口时先看目标。
+main cli/main.cpp|命令行入口|parse --width → resize(image, size) → write|读取参数并调用库，对使用者显示帮助文案。
+data tests/data/tiny.png|测试样本|宽度 8 像素的小图|测试使用的输入，不是程序图标或客户图片。
+test tests/resize_test.cpp|库单元测试|GoogleTest · 检查最小宽度|直接调用公开接口，核对边界结果。
+smoke tests/cli_test.py|命令行验收|启动 frame-cli 并比对 --help|用 Python 验收成品行为。它不能代表工具本身是 Python 写的。
+out build/libframe.a|静态库产物|归档的已编译对象|库变更后需重建并重新链接工具。不要把产物当实现来编辑。
+> main head impl|工具依据公开头文件中的声明调用库，链接时连到真正实现。运行时没有“执行头文件”这一步。测试还可以从库或 CLI 两种边界进入。
+? 定位可执行程序|选出定义 frame-cli 这个构建目标及其真正 main 函数的两个文件。|cc main|顶层脚本把子工程引入，cli/CMakeLists.txt 才声明这个可执行目标和入口文件。
+? 判断两类测试|想确认库的缩放结果和命令行帮助文案，分别看哪两个测试源文件？|test smoke|一个跨过命令行直接调用库，一个启动已经构建的工具。图片只是输入样本。
+? 改帮助文案|只改 --help 的显示句子，并更新断言该句子的测试。README 示例命令不变。|main smoke|界面文字和成品验收一起更新，库代码不需知道命令行帮助。
+? 修最小宽度|所有调用者都应使用新下限，签名保持不变。选实现和库单测。|impl test|调整库内部规则并让测试覆盖小于、等于和大于下限的情况。只修 CLI 会遗漏其他调用方。
+? 改参数名称|公开选项从 --width 改成 --size，库 API 不变。找解析器、用户示例和 CLI 验收脚本。|main read smoke|同步使用说明与实际参数，明确旧参数是否兼容，跑命令行验收。不要把用户参数变化扩展成 C++ 库签名变化。
+
+# firmware|温度显示器|meter-fw|C + STM32 HAL 嵌入式工程|C++ + Qt 桌面应用|Java + Android 设备端|.ioc、Core、Drivers 和链接脚本提示这是微控制器项目。主循环和模块实现是 C，少量 .s 是启动汇编。区分芯片厂商代码、生成代码与自有业务模块。
+read README.md|硬件说明|STM32 · 温度单位 °C · 串口输出|确认目标板与工具链。先定位可修改的应用层和再生成规则。
+ioc meter.ioc|生成配置|I2C1 · USART2 · 引脚映射|图形化配置的源信息，生成初始化代码。重新生成时注意用户代码保留区域。
+asm startup/startup.s|启动汇编|Reset_Handler → SystemInit → main|芯片复位开始的位置之一。转入 C 入口前的初始化通常在这里完成。
+link board.ld|链接脚本|FLASH · RAM · sections|给链接器描述内存区域和段布局。普通单位换算不在这里改。
+main Core/Src/main.c|C 主入口|HAL_Init → init → while → app_tick()|生成的初始化与用户入口共存，调用自有业务循环。手工扩展应遵循生成器保留区约定。
+def Core/Inc/main.h|板级声明|引脚名和外设声明|供实现引用的硬件名称。与应用中的显示格式分开。
+hal Drivers/STM32_HAL/i2c.c|厂商驱动|HAL_I2C_Mem_Read|提供总线读写能力，直接改供应商实现升级时容易丢失。本例业务不需要改驱动。
+app App/app.c|业务调度|read_raw → to_celsius → format_temp|串联采样、换算和显示，决定调用顺序和周期。
+sensor App/sensor.c|传感器适配|read_raw → HAL_I2C_Mem_Read|封装读取、字节拼接和状态码。目标硬件更换时先核对协议。
+math App/temperature.c|换算模块|to_celsius(raw) → 温度数值|只做数值换算，可在开发机上独立验证。
+fmt App/display.c|输出格式|format_temp → 一位小数 + °C|负责小数位与文字，数值本身由换算模块提供。
+test tests/test_temperature.c|主机测试|检查零点、负值和格式化文本|用固定原始值验证换算和显示，不要求每次都连接开发板。
+bin build/meter.bin|固件产物|编译链接后导出的二进制|刷新固件前确认工具链和目标板。源代码改动需要重新构建。
+> asm main app sensor hal|复位后进入 C 主循环，再进入应用调度，采样适配器调用驱动。原始数据随后回到应用层，经过换算和显示。图中同时包含启动和请求方向。
+? 区分两种入口|按复位到 C 主循环的顺序找出两个入口文件。|asm main|启动汇编与 C 主入口负责不同阶段。链接脚本决定布局，并不执行应用循环。
+? 追采样路径|仅从自有业务调度向下追到总线读取，选调度、传感器适配和厂商实现。|app sensor hal|用这三处定位读数来源。为理解而查看厂商代码，不代表需要编辑它。
+? 改显示精度|数值不变，显示保留两位小数并更新已有文本断言。|fmt test|用相同原始值对照输出文本。不要为了多显示一位就改变传感器换算系数。
+? 修正换算系数|产品统一校准换算比例。采样正常，显示规则不变，选纯计算模块和单测。|math test|对照给定标定点验证零点、正负温度。无需修改外设配置与供应商驱动。
+? 新增单位选择|在自有调度中切换单位，补华氏换算与单位标志，并在主机上回归。不改现有对外接口和硬件采样。|app math fmt test|核对选择路径和实际显示，0°C 应对应 32°F。让 AI 解释是否二次换算，生成入口和驱动保持不动。
+
+# cli|天气命令行|weather-cli|C + Make + libcurl|JavaScript + Node.js|C++ + Qt|Makefile 用 C 编译器编译 .c 并链接 libcurl，主入口读取命令行参数。libcurl 是网络库，cJSON 处理返回的 JSON。没有页面目录也能是完整应用。
+read README.md|使用说明|weather --city Shanghai|描述选项和输出格式。面向用户的约定改变时要更新。
+build Makefile|构建规则|CC=cc · src/main.c src/http.c src/parse.c src/output.c · -lcurl|定义源文件如何编译和链接。先看实际目标再判断哪些目录参与构建。
+main src/main.c|命令入口|parse_args → fetch → parse → print_weather|读 --city，选择城市，协调各步骤和退出状态码。
+head include/weather.h|共享声明|struct Weather { double temperature; }|多个 .c 共享的结构体和函数声明。新增跨模块字段从这里核对。
+net src/http.c|网络适配|libcurl · GET /forecast?city=…|决定请求参数和超时，不负责解释接口字段。
+parse src/parse.c|响应解析|cJSON · temperature → Weather.temperature|把外部数据转换成共享结构体。接口改字段时优先检查映射。
+view src/output.c|终端输出|printf · temperature|控制文本标签、顺序和精度。界面在这个工程里是终端。
+sample tests/fixtures/forecast.json|响应样本|{ "temperature": 22 }|供测试使用的接口快照。接口字段变更时要更新。
+test tests/test_parse.c|解析测试|对照快照验证温度|纯本地测试，用来发现字段缺失和格式不符。
+vendor third_party/cJSON.c|第三方源码|JSON 解析库|提供通用能力。天气字段名应该放在业务适配层。
+obj build/parse.o|目标文件|编译输出|由编译器生成，链接阶段再使用。需要调整解析时回到 .c 文件。
+> main net parse view|main 依次调用网络、解析和输出函数。解析和输出通过头文件中定义的 Weather 交换值；这是数据流顺序，不要求网络模块自己调用解析器。
+? 找入口|接收 --city 参数的源文件在哪里？|main|先看 README 示例，再跟到带命令行参数的 main。Makefile 只负责编译。
+? 追温度来源|只选请求天气、转换 JSON、输出温度的三个业务模块。|net parse view|将网络原文、结构体里的数值与最终文本逐层比较，避免把显示问题错归给解析库。
+? 改单位标签|温度单位从 C 显示为 °C。仅修改输出模块，不改变文档示例命令和数值。|view|在目标终端核对字符显示和数值。解析器仍输出相同的数据。
+? 接口键改名|外部响应把 temperature 改成 temp，内部字段名保持不变。选映射、样本和解析断言。|parse sample test|用新版响应快照验证适配，补缺字段回归。业务结构与输出继续读原来的内部名字。
+? 新增湿度|现有响应已有 humidity。选共享结构、解析、显示、测试样本与解析测试。网络请求不变。|head parse view sample test|补上每个数据边界，重新构建引用头文件的模块。无需改第三方解析库和已有构建目标清单。
+
+# studio|代码研习室自身|code-lab|Python + 原生 HTML/CSS/JavaScript，C# WebView2 桌面外壳|React + Express 全栈|只用 C# 构建的原生窗口|同一套页面有两种宿主。网页版由 Python HTTP 服务提供资源，桌面版由 C# 加载 WebView2 并通过消息联系 Python worker。没有 package.json 也能有交互界面。
+read 桌面版说明.md|使用与构建说明|python -B -X utf8 build.py|读构建要求、桌面数据目录和自检方式。app 子目录也能单独作为网页版启动。
+cs Program.cs|桌面窗口入口|Main → LabWindow → WebView2|创建原生窗口并启动 worker，加载打包页面，处理导出等原生请求。
+bridge bridge.js|桌面通信|postNative → WebView2 message|构建时替换网页版 fetch 的调用实现。网页版正常而桌面异常时比较两套通信路径。
+worker worker.py|桌面判题入口|/catalog → engine.catalog()|通过本地输入输出传递请求，复用网页版的判题和课程数据。
+build build.py|构建清单|runtime() · interface() · 编译 EXE|收集资源，组合桌面通信脚本并打包。新增独立前端文件时要核对是否被收录。
+web app/lab.py|网页版入口|HTTPServer · /catalog · 静态文件白名单|启动本机服务，只提供允许的页面资源。桌面版启动不需要这个 HTTP 端口。
+eng app/engine.py|课程汇总与判题|catalog → library · evaluate|提供 SQL 判题和课程目录，两个宿主复用。
+parse app/reading.py|课程读取器|library → 读码课、项目和文件词典|将课程源材料组织成前端接收的数据结构。只改现有讲解通常无须改解析器。
+data app/reading/projects.txt|项目教材|每个案例包含路径、职责、调用过程和维护题|项目维护主课的内容来源。需要改某道题的解释时先按项目和题名找到记录。
+html app/web/index.html|共享页面外壳|样式引用、脚本和主容器|网页和桌面共用。引入额外脚本时核对两端资源路径。
+js app/web/projects.js|项目练习交互|目录点击、文件选择与判定|浏览项目、显示职责和判断答案的前端模块，独立于 SQL 判题。
+css app/web/projects.css|项目页面外观|项目目录、文件卡和任务布局|调整这一课的局部间距和布局，不影响 SQL 编辑器。
+test app/tests/test_projects.py|内容检查|检查项目编号、路径和引用完整性|检验教材中引用的路径、答案和说明是否存在。界面交互另有桌面自检。
+out release/代码研习室.exe|最终成品|桌面构建输出|需要重新构建与运行自检。给旧程序同目录放一个新 JS 文件不会改变内嵌资源。
+> cs bridge worker eng parse data|桌面窗口装入页面，JS 通过桥发起目录请求，worker 调用引擎和教材读取器。网页版从 lab.py 进入同一引擎。最后由 projects.js 把数据呈现为文件树。
+? 找两种入口|想分别调试网页版和 Windows 原生窗口，先找哪两个宿主入口文件？|web cs|网页版从 lab.py 启动，桌面入口在 Program.cs。worker 是桌面后台进程，build.py 在构建阶段运行。
+? 只查桌面通信|网页能读到课程，桌面无响应。只选发出原生消息的脚本、接收转发消息的窗口、后台接收请求的模块。|bridge cs worker|顺着请求编号核对三处收发，随后再到共享 engine。发生于桌面端的故障不宜先改网页路由。
+? 修教材错字|某项目的一行文件职责说明写错字了。只选直接编辑的课程源文件，之后重新导出讲义并打包。|data|按文件路径与说明定位原始内容。生成讲义和内嵌资源要从同一来源更新。
+? 改目录外观|目录文件行的留白太小。现有 DOM 结构满足需要，只选调整间距的文件。|css|修改项目专用样式，在长路径和小窗口下复核。打包后检查桌面版是否同步变化。
+? 接入额外脚本|假设同事已写好独立的提示脚本。只选现有工程中需要登记的页面引用、网页资源白名单和桌面构建清单。|html web build|确认网页能请求新文件、桌面包确实包含它，且页面在使用前加载脚本。不要把新文件粘在 release 目录里。

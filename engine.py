@@ -6,6 +6,7 @@ from collections import Counter
 from functools import lru_cache
 from decimal import Decimal, ROUND_HALF_UP
 import calendar, re, time, json, math
+from reading import library
 from course import ROOT, TASKS, LESSONS
 
 def script(name):
@@ -243,4 +244,4 @@ def catalog():
         q['count']=len(rows)
         q['tables']=[t for t in TABLES if re.search(r'\b'+t+r'\b',q['sql'],re.I)]
         if q['kind']=='change': q['tables']=q['tables'] or ['stock']
-    return dict(lessons=LESSONS,tables=tables)
+    return dict(lessons=LESSONS,tables=tables,reading=library())

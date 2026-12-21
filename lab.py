@@ -1,4 +1,4 @@
-"""启动 SQL 研习室。Python 3.11+，完全使用标准库。"""
+"""启动 代码研习室。Python 3.11+，完全使用标准库。"""
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json, sys, argparse, webbrowser
 from urllib.parse import urlparse
@@ -28,9 +28,9 @@ class Handler(BaseHTTPRequestHandler):
         if not self.local():return self.send({},code=403)
         path=urlparse(self.path).path
         if path=='/catalog':return self.send(self.server.data)
-        if path=='/status':return self.send({'app':'SQL-Lab-2026'})
+        if path=='/status':return self.send({'app':'Code-Lab-v3'})
         if path=='/':path='/index.html'
-        mime={'/index.html':'text/html','/app.js':'text/javascript','/style.css':'text/css','/logo.svg':'image/svg+xml'}.get(path)
+        mime={'/index.html':'text/html','/projects.js':'text/javascript','/projects.css':'text/css','/reader.js':'text/javascript','/reader.css':'text/css','/app.js':'text/javascript','/style.css':'text/css','/logo.svg':'image/svg+xml'}.get(path)
         if not mime:return self.send({},code=404)
         self.send((ROOT/'web'/path[1:]).read_bytes(),mime)
 
@@ -52,7 +52,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send(dict(message='无法识别请求，请刷新页面。'),code=400)
 
 def main():
-    ap=argparse.ArgumentParser(description='SQL 研习室')
+    ap=argparse.ArgumentParser(description='代码研习室')
     ap.add_argument('--port',type=int,default=8765)
     ap.add_argument('--no-browser',action='store_true')
     args=ap.parse_args()
@@ -63,7 +63,7 @@ def main():
         try:
             c=http.client.HTTPConnection('127.0.0.1',args.port,timeout=1)
             c.request('GET','/status')
-            if json.loads(c.getresponse().read(100)).get('app')=='SQL-Lab-2026':
+            if json.loads(c.getresponse().read(100)).get('app')=='Code-Lab-v3':
                 if not args.no_browser:webbrowser.open(f'http://127.0.0.1:{args.port}/')
                 return
         except Exception:pass
@@ -71,7 +71,7 @@ def main():
         return 1
     srv.data=catalog()
     url=f'http://127.0.0.1:{srv.server_port}/'
-    print('SQL 研习室已启动  '+url+'\n练习时请保留此窗口，退出可按 Ctrl+C。',flush=True)
+    print('代码研习室已启动  '+url+'\n练习时请保留此窗口，退出可按 Ctrl+C。',flush=True)
     if not args.no_browser:webbrowser.open(url)
     try:srv.serve_forever()
     except KeyboardInterrupt:pass

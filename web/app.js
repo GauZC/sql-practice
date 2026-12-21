@@ -17,34 +17,45 @@ const ico=(n,w=17)=>'<svg aria-hidden="true" width="'+w+'" height="'+w+'" viewBo
 const h=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const pad=n=>('0'+n).slice(-2);
 const btn=(act,text,cls='',title='')=>'<button data-act="'+act+'" class="'+cls+'" title="'+h(title)+'">'+text+'</button>';
-const key='mysql-lab.v1';
-function fresh(){return {current:'1-01',items:{},font:15}}
+const key='code-lab.v3';
+function fresh(){return {version:3,current:'work-shop-1',positions:{},items:{},font:15}}
 let S=fresh(),data,L,Q,flat,q,unit,tab='question',out=null,preview=null,busy=false,part=0,mode='learn',filter='wrong',timer,chosen='',serial=0;
-try{S=JSON.parse(localStorage.getItem(key))||S}catch{}
+try{S=JSON.parse(localStorage.getItem(key)??localStorage.getItem("code-lab.v2")??localStorage.getItem("mysql-lab.v1"))||S}catch{}
 function save(){try{localStorage.setItem(key,JSON.stringify(S))}catch{toast('浏览器无法保存，请在设置中导出备份。')}}
 function toast(msg){el('toast').textContent=msg;el('toast').hidden=false;clearTimeout(timer);timer=setTimeout(()=>el('toast').hidden=true,3200)}
 const stat=x=>S.items[x.id]||{},item=()=>S.items[q.id]??={};
 const passed=list=>list.filter(t=>stat(t).done).length;
 const progress=list=>'<div class="track"><i style="width:'+passed(list)/list.length*100+'%"></i></div>';
-const tabs=[['learn','code','练习室'],['courses','map','课程地图'],['review','star','复习本'],['manual','book','速查手册']];
+const tabs=[['learn','code','练习室'],['courses','map','课程地图'],['tour','table','项目导读'],['files','book','文件速查'],['scan','bulb','读我的项目'],['review','star','复习本'],['manual','book','术语速查'],['inspect','code','读代码片段']];
 const link=(m,t)=>'<a href="#'+m+'">'+t+'</a>';
 const status=t=>'<span class="dot '+(stat(t).done?'yes':stat(t).wrong?'no':'')+'">'+(stat(t).done?ico('check',12):stat(t).wrong?'!':'')+'</span>';
-const title=(x)=>'<span class="qid">'+x.id+'</span> '+h(x.title);
+const title=(x)=>'<span class="qid">'+(x.track&&x.track!=='sql'?courseNames[x.track]+' '+pad(x.lesson)+'-'+x.number:x.id)+'</span> '+h(x.title);
 const tutorial=t=>'<div class="prose"><p>'+h(t.guide).replaceAll('\n','</p><p>')+'</p><pre>'+color(t.demo)+'</pre><a href="'+t.link+'" target="_blank" rel="noreferrer">MySQL 8.4 官方手册 ↗</a></div>';
-function resetView(){out=preview=null;tab='question';part=0;chosen='';busy=false;serial++}
-function go(id){if(mode==='learn'&&q.id===id){el('app').classList.remove('open');return}S.current=id;save();resetView();if(location.hash==='#learn')render();else location.hash='learn'}
+function resetView(){Work.reset();resetReader();out=preview=null;tab='question';part=0;chosen='';busy=false;serial++}
+function go(id){if(!Object.hasOwn(Q,id))return;if(mode==='learn'&&q.id===id){el('app').classList.remove('open');return}S.current=id;S.positions[Q[id].track]=id;save();resetView();if(mode==='learn')render();else location.hash='learn'}
 function nav(){
- el('nav').innerHTML=tabs.map(([m,i,label])=>'<a href="#'+m+'" class="'+(mode===m?'active':'')+'">'+ico(i)+label+'</a>').join('');
+ subjectBar();
+ el('nav').innerHTML=tabs.filter(([m])=>m!=='inspect').map(([m,i,label])=>'<a href="#'+m+'" class="'+(mode===m||m==='scan'&&mode==='inspect'?'active':'')+'">'+ico(i)+label+'</a>').join('');
  el('settings').innerHTML='<i class="light"></i><span>离线练习</span>'+ico('settings',19)
 }
 function render(){
  mode=location.hash.slice(1)||'learn';if(!tabs.some(t=>t[0]===mode))mode='learn';
- q=Q[S.current]||flat[0];unit=L[q.lesson-1];nav();el('app').className=mode;
- document.title=(mode==='learn'?q.title:tabs.find(t=>t[0]===mode)[2])+' · SQL 研习室';
- if(mode==='learn')workspace();else dashboard();
+ q=Q[S.current];track=q.track;L=books[track];flat=poolFor(track);unit=L[q.lesson-1];nav();
+ document.documentElement.style.setProperty('--fs',S.font+'px');el('app').className=mode;
+ document.title=(mode==='learn'?q.title:tabs.find(t=>t[0]===mode)[2])+' · 代码研习室';
+ if(mode==='files')Work.dictionary();
+ else if(mode==='scan')Work.scan();
+ else if(track==='work'&&mode==='learn')Work.render();
+ else if(track==='work'&&mode==='courses')Work.map();
+ else if(mode==='tour')tour();
+ else if(mode==='inspect')inspectPage();
+ else if(mode==='manual')dictionary();
+ else if(track!=='sql'&&mode==='learn')reader();
+ else if(track!=='sql'&&mode==='courses')readingCourses();
+ else if(mode==='learn')workspace();else dashboard();
  window.scrollTo(0,0)
 }
-function rail(){
+function rail(){if(track!=='sql')return readingRail();
  el('rail').innerHTML='<div class="overall"><div class="spread"><b>学习进度</b><small>'+passed(flat)+' / '+flat.length+'</small></div>'+progress(flat)+'</div><div id="tree">'+L.map(u=>
  '<details '+(u===unit?'open':'')+'><summary><span>'+pad(u.no)+'</span><b>'+u.title+'</b>'+ico('down',14)+'</summary>'+
  u.tasks.map(t=>btn('go:'+t.id,status(t)+'<span>'+h(t.title)+'</span>',(t===q?'here ':'')+'treeitem',t.id+' '+t.title)).join('')+'</details>').join('')+'</div>';
@@ -55,7 +66,7 @@ function workspace(){
  el('app').innerHTML='<div id="shade" data-act="drawer"></div><aside id="rail"></aside><div id="desk"><div class="crumb spread"><div>'+btn('drawer',ico('menu'),'icon mobile','课程目录')+'<b>第 '+pad(unit.no)+' 课</b>'+ico('next',13)+'<span>'+unit.title+'</span></div><div>'+btn('prev',ico('prev',15)+'上一题','simple')+'<small>'+Number(q.id.split('-')[1])+' / '+unit.tasks.length+'</small>'+btn('next',last?'完成学习':('下一题'+ico('next',15)),'simple')+'</div></div><div class="panels"><section id="problem"></section><div id="right"></div></div></div>';
  rail();problem();if(q.kind==='quiz')quiz();else editor();
 }
-function problem(){
+function problem(){if(track==='work')return Work.task();if(track!=='sql')return questions();
  const tabs=[['question','题目'],['guide','讲解'],['tables','数据表'],['notes','笔记']];
  el('problem').innerHTML='<div class="strip spread"><div>'+tabs.map(([k,s])=>btn('tab:'+k,s,k===tab?'active':'')).join('')+'</div>'+btn('fav',ico('star',19),'icon '+(stat(q).fav?'gold':''),stat(q).fav?'取消收藏':'收藏本题')+'</div><div class="scroll" id="question"></div>';
  const box=el('question');
@@ -138,11 +149,11 @@ function dashboard(){
   return btn('go:'+first.id,'<div class="spread"><span class="eyebrow">第 '+pad(u.no)+' 课 · '+u.topic+'</span>'+ico('arrow')+'</div><h3>'+h(u.title)+'</h3><p>'+h(u.guide.split('。')[0])+'。</p><div class="spread"><small>'+passed(u.tasks)+' / '+u.tasks.length+' 题</small>'+progress(u.tasks)+'</div>','card')
  }).join('')+'</div>';
  }else if(mode==='review'){
- head='复习本';desc='提交未通过的题会自动收录，重新答对后移出待复习。收藏和笔记会一直保留。';
+ head=courseNames[track]+' · 复习本';desc='切换上方课程可查看其他科目。答错的题重新答对后会移出待复习，收藏和笔记会保留。';
  const lists={wrong:['待复习',flat.filter(t=>stat(t).wrong)],fav:['收藏',flat.filter(t=>stat(t).fav)],note:['笔记',flat.filter(t=>stat(t).note)],done:['已通过',flat.filter(t=>stat(t).done)]};
  content='<div class="switch">'+Object.entries(lists).map(([id,[name,a]])=>btn('filter:'+id,name+' '+a.length,id===filter?'soft':'simple')).join('')+'</div>'+list(lists[filter][1],filter==='note');
  }else{
- head='速查手册';desc='常用 SQL 模板和 MySQL 专项说明。点开条目看例子，或跳转到对应课程。';
+ head='MySQL 速查';desc='常用 SQL 模板和 MySQL 专项说明。点开条目看例子，或跳转到对应课程。';
  content='<div class="manuals">'+sheets.map(([name,tip,sql,no],i)=>'<details '+(i===0?'open':'')+'><summary>'+ico('code')+name+ico('down')+'</summary><p>'+tip+'</p><pre>'+color(sql)+'</pre>'+btn('go:'+no+'-01','去练习 '+ico('arrow'),'plain')+'</details>').join('')+'</div><h2>逐课讲义</h2><div class="manuals">'+L.map(u=>'<details><summary>'+pad(u.no)+'　'+u.title+ico('down')+'</summary>'+tutorial(u)+btn('go:'+u.no+'-01','进入本课 '+ico('arrow'),'plain')+'</details>').join('')+'</div>'
  }
  el('app').innerHTML='<div class="wide"><div class="spread"><h1>'+head+'</h1>'+btn('go:'+S.current,'继续练习 '+ico('arrow'),'primary')+'</div><p class="muted">'+desc+'</p>'+content+'</div>';
@@ -166,8 +177,8 @@ async function run(submit){
  if(stamp!==serial)return;
  out={...r,submit};
  if(submit){let v=item();v.tries=(v.tries||0)+1;v.done=r.ok;v.wrong=!r.ok;save()}
- if(mode==='learn'){if(submit){rail();problem()}if(q.kind==='quiz')quiz();else results()}
- }catch{toast('连接已断开，请重新启动 SQL 研习室。')}finally{if(stamp===serial)busy=false}
+ if(mode==='learn'){if(submit){rail();problem();subjectBar()}if(q.kind==='quiz')quiz();else results()}
+ }catch{toast('连接已断开，请重新启动代码研习室。')}finally{if(stamp===serial)busy=false}
 }
 function setcode(sql){
  const c=el('code');
@@ -176,13 +187,14 @@ function setcode(sql){
 }
 function prefs(){
  const d=el('modal');d.innerHTML='<div class="spread"><h2>设置与备份</h2>'+btn('close',ico('close'),'icon','关闭')+'</div>'+
- '<p>当前使用 SQLite 内存库与常用 MySQL 函数。运行结束后数据自动还原。原生 MySQL 的连接方法见项目 README。</p>'+
- '<h3>编辑器字号</h3><div class="switch">'+[14,15,17,19].map(n=>btn('font:'+n,n+' px',n===S.font?'soft':'simple')).join('')+'</div>'+
- '<h3>学习记录</h3><p>进度、草稿和笔记存放在当前浏览器。清理站点数据或切换浏览器前，请导出备份。</p><div class="switch">'+btn('export','导出记录','primary')+btn('import','导入记录','secondary')+'</div><input type="file" id="file" accept=".json" hidden><p class="muted">快捷键　Ctrl + Enter 运行，Ctrl + Shift + Enter 提交。</p>';
+ '<p>代码研习室 3.0 · 14 个项目、84 道维护任务。选修保留 216 道读码题和 200 道 MySQL 练习。项目目录和代码片段仅在本机按名称或关键词分析，不会执行、上传或加入进度备份。</p>'+
+ '<p>SQL 练习使用 SQLite 内存库与常用 MySQL 函数，运行结束自动还原。</p>'+
+ '<h3>代码字号</h3><div class="switch">'+[14,15,17,19].map(n=>btn('font:'+n,n+' px',n===S.font?'soft':'simple')).join('')+'</div>'+
+ '<h3>学习记录</h3><p>进度、草稿和笔记存放在当前浏览器。清理站点数据或切换浏览器前，请导出备份。</p><div class="switch">'+btn('export','导出记录','primary')+btn('import','导入记录','secondary')+'</div><input type="file" id="file" accept=".json" hidden><p class="muted">SQL 快捷键　Ctrl + Enter 运行，Ctrl + Shift + Enter 提交。</p>';
  el('file').onchange=async e=>{try{
  const file=e.target.files[0];if(!file)return;
  const v=JSON.parse(await file.text());if(!Object.hasOwn(Q,v.current)||!v.items||typeof v.items!=='object')throw Error();
- const next=fresh();next.current=v.current;
+ const next=fresh();next.current=v.current;restorePositions(next,v);
  if([14,15,17,19].includes(v.font))next.font=v.font;
  for(let k of Object.keys(v.items)){
  if(!Object.hasOwn(Q,k))continue;
@@ -192,13 +204,14 @@ function prefs(){
  obj.tries=Number(old.tries)||0
  }
  if(!confirm('用备份替换当前学习记录？'))return;
- S=next;save();resetView();d.close();render();toast('学习记录已恢复')
+ S=next;save();resetView();d.close();if(mode==='learn')render();else location.hash='learn';toast('学习记录已恢复')
  }catch{alert('备份文件无法读取，请使用本程序导出的 JSON。')}};
  if(!d.open)d.showModal()
 }
 document.addEventListener('click',async event=>{
  let b=event.target.closest('[data-act]');if(!b||!flat)return;
  let [act,arg]=b.dataset.act.split(':'),i=flat.indexOf(q);
+ if(Work.action(act,arg)||readerAction(act,arg,b))return;
  if(act==='drawer')el('app').classList.toggle('open');
  if(act==='go')go(arg);
  if(act==='prev'){if(i===0)toast('已经是第一题');else go(flat[i-1].id)}
@@ -218,12 +231,11 @@ document.addEventListener('click',async event=>{
  if(act==='random'){const rem=flat.filter(t=>!stat(t).done);const pool=rem.length?rem:flat;go(pool[Math.floor(Math.random()*pool.length)].id)}
  if(act==='prefs')prefs();
  if(act==='close')el('modal').close();
- if(act==='font'){S.font=+arg;save();if(el('code'))highlight();prefs()}
- if(act==='export'){let a=document.createElement('a');a.download='SQL学习记录-'+new Date().toISOString().slice(0,10)+'.json';a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+ if(act==='font'){S.font=+arg;document.documentElement.style.setProperty('--fs',S.font+'px');save();if(el('code'))highlight();prefs()}
+ if(act==='export'){let a=document.createElement('a');a.download='代码研习室学习记录-'+new Date().toISOString().slice(0,10)+'.json';a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
  if(act==='import')el('file').click()
 });
 api('/catalog').then(d=>{
- data=d;L=d.lessons;flat=L.flatMap(l=>l.tasks);Q=Object.fromEntries(flat.map(t=>[t.id,t]));
- if(!Object.hasOwn(Q,S.current)||!S.items)S=fresh();
+ data=d;prepareBooks();
  window.addEventListener('hashchange',render);render()
 }).catch(e=>{el('app').innerHTML='<div class="load">加载失败，请重新启动「开始练习.bat」并刷新。<br>'+h(e.message)+'</div>'});
